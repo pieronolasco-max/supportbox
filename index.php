@@ -1,59 +1,144 @@
 <?php
-// Fase 1 (temporal): comprueba que la base de datos y el administrador estén listos.
-// En la Fase 2 esta página se reemplaza por la redirección al login / inicio.
-require_once __DIR__ . '/app/db.php';
+/**
+ * Inicio. FUNCIONALIDAD NUEVA: el original llevaba al menú sin un panel de indicadores;
+ * aquí se muestra el estado de la caja, las ventas del día, el stock bajo y accesos rápidos.
+ */
+require_once __DIR__ . '/includes/funciones.php';
 
-$checks = [];
-try {
-    $pdo = db();
-    $checks[] = ['Conexión a la base de datos "' . DB_NOMBRE . '"', true, 'MariaDB ' . valor($pdo, 'SELECT VERSION()')];
-    $tablas = (int) valor($pdo, 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = ?', [DB_NOMBRE]);
-    $checks[] = ['Tablas creadas (se esperan 13)', $tablas === 13, $tablas . ' tablas'];
-    $admins = (int) valor($pdo, "SELECT COUNT(*) FROM empleado WHERE rol = 'ADMIN' AND estado = 'A'");
-    $checks[] = ['Administrador activo', $admins > 0, $admins . ' administrador(es)'];
-    $series = (int) valor($pdo, "SELECT COUNT(*) FROM serie_comprobante WHERE serie IN ('B001','F001')");
-    $checks[] = ['Series B001 / F001', $series === 2, $series . ' de 2'];
-    $fondo = valor($pdo, "SELECT valor FROM configuracion WHERE clave = 'FONDO_CAJA'");
-    $checks[] = ['Fondo de caja configurado', $fondo !== null, 'S/ ' . ($fondo ?? '—')];
-    $prod = (int) valor($pdo, 'SELECT COUNT(*) FROM producto');
-    $checks[] = ['Datos de ejemplo (opcional)', true, $prod . ' productos, ' . (int) valor($pdo, 'SELECT COUNT(*) FROM cliente') . ' clientes'];
-    $checks[] = ['Zona horaria (Lima, UTC-5)', true, valor($pdo, 'SELECT NOW()')];
-} catch (Throwable $e) {
-    error_log((string) $e);
-    $checks[] = ['Conexión a la base de datos', false, 'No se pudo conectar. Revisa app/config.php y que MySQL esté iniciado en XAMPP.'];
-}
-$todoOk = !in_array(false, array_column($checks, 1), true);
+$u = requerir_login();
+$pdo = db();
+$esAdmin = $u['rol'] === 'ADMIN';
+$id = (int) $u['id_empleado'];
+
+// Ventas de hoy: el vendedor ve solo las suyas; el administrador, todas (regla de permisos)
+$filtro = $esAdmin ? '' : ' AND id_empleado = ' . $id;
+$hoy = fila($pdo, "SELECT COUNT(*) AS n, COALESCE(SUM(total), 0) AS total FROM venta WHERE estado = 'EMITIDA' AND fecha_venta >= CURDATE()" . $filtro);
+$anuladasHoy = (int) valor($pdo, "SELECT COUNT(*) FROM venta WHERE estado = 'ANULADA' AND fecha_venta >= CURDATE()" . $filtro);
+$stockBajo = $pdo->query("SELECT codigo, nombre, unidad_medida, stock_actual, stock_minimo FROM producto
+                           WHERE estado = 'A' AND stock_actual <= stock_minimo
+                           ORDER BY (stock_actual = 0) DESC, stock_actual / NULLIF(stock_minimo, 0), nombre LIMIT 6")->fetchAll();
+$nStockBajo = (int) valor($pdo, "SELECT COUNT(*) FROM producto WHERE estado = 'A' AND stock_actual <= stock_minimo");
+$nProductos = (int) valor($pdo, "SELECT COUNT(*) FROM producto WHERE estado = 'A'");
+$ultimas = $pdo->query("SELECT v.id_venta, v.fecha_venta, v.total, v.estado, c.serie, c.numero, cl.nombre_razon_social AS cliente
+                          FROM venta v JOIN comprobante c ON c.id_venta = v.id_venta JOIN cliente cl ON cl.id_cliente = v.id_cliente
+                         WHERE v.fecha_venta >= CURDATE()" . str_replace('id_empleado', 'v.id_empleado', $filtro) . "
+                         ORDER BY v.id_venta DESC LIMIT 5")->fetchAll();
+$miCaja = caja_abierta_de($pdo, $id);
+$otraCaja = $miCaja === null ? caja_abierta_negocio($pdo) : null;
+
+$h = (int) date('G');
+$saludo = $h < 12 ? 'Buenos días' : ($h < 19 ? 'Buenas tardes' : 'Buenas noches');
+$dias = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+$meses = ['', 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+$fechaLarga = $dias[(int) date('w')] . ' ' . date('j') . ' de ' . $meses[(int) date('n')] . ' de ' . date('Y');
+
+$accionVenta = pagina_disponible('venta_nueva.php')
+    ? '<a class="btn" href="venta_nueva.php">' . icono('cart') . ' Nueva venta <kbd class="kbd-btn">F2</kbd></a>'
+    : '<span class="btn deshabilitado" data-tip="Disponible en la Fase 6">' . icono('cart') . ' Nueva venta</span>';
+
+pagina_inicio($u, $saludo . ', ' . explode(' ', $u['nombre'])[0], 'inicio', [
+    'subtitulo' => ucfirst($fechaLarga) . ' · ' . ($esAdmin ? 'Administrador' : 'Vendedor'),
+    'acciones' => $accionVenta,
+]);
 ?>
-<!DOCTYPE html>
-<html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?= htmlspecialchars(APP_NOMBRE) ?> · Comprobación de instalación</title>
-<style>
-  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f1f5f9;color:#0f172a;display:grid;place-items:center;min-height:100vh;padding:1rem}
-  .card{background:#fff;border-radius:14px;box-shadow:0 10px 30px rgba(15,23,42,.08);max-width:560px;width:100%;padding:1.75rem}
-  h1{margin:0 0 .25rem;font-size:1.4rem}.sub{margin:0 0 1.25rem;color:#475569}
-  ul{list-style:none;margin:0;padding:0}li{display:flex;gap:.75rem;align-items:flex-start;padding:.65rem 0;border-top:1px solid #e2e8f0}
-  .ic{flex:0 0 1.6rem;height:1.6rem;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700}
-  .ok{background:#0f766e}.no{background:#b91c1c}.det{color:#64748b;font-size:.9rem}
-  .banner{margin-top:1.25rem;padding:.8rem 1rem;border-radius:10px;font-weight:600}
-  .b-ok{background:#ccfbf1;color:#115e59}.b-no{background:#fee2e2;color:#991b1b}
-</style>
-</head>
-<body>
-<main class="card">
-  <h1><?= htmlspecialchars(APP_NOMBRE) ?></h1>
-  <p class="sub">Fase 1 · Comprobación de base de datos y administrador</p>
-  <ul>
-  <?php foreach ($checks as [$nombre, $ok, $detalle]): ?>
-    <li><span class="ic <?= $ok ? 'ok' : 'no' ?>" aria-hidden="true"><?= $ok ? '✓' : '!' ?></span>
-        <div><strong><?= htmlspecialchars($nombre) ?></strong><br><span class="det"><?= htmlspecialchars((string) $detalle) ?></span></div></li>
-  <?php endforeach; ?>
-  </ul>
-  <div class="banner <?= $todoOk ? 'b-ok' : 'b-no' ?>">
-    <?= $todoOk ? 'Todo listo. En la Fase 2 aquí aparecerá el inicio de sesión.' : 'Hay pasos pendientes: revisa los puntos en rojo.' ?>
+
+<?php if (!$miCaja): ?>
+  <div class="alerta <?= $otraCaja ? 'alerta-aviso' : 'alerta-info' ?>">
+    <?= icono($otraCaja ? 'alert' : 'info') ?>
+    <div>
+      <?php if ($otraCaja): ?>
+        <strong>La caja del negocio está abierta por <?= e($otraCaja['empleado']) ?></strong> (desde las <?= e(date('H:i', strtotime($otraCaja['fecha_apertura']))) ?>).
+        Solo puede haber una caja abierta a la vez; para vender tú, esa persona debe cerrarla primero.
+      <?php else: ?>
+        <strong>Tu caja está cerrada.</strong> Para registrar ventas primero debes abrirla con el fondo de caja.
+        <?php if (pagina_disponible('caja_mi.php')): ?> <a href="caja_mi.php">Abrir mi caja</a><?php endif; ?>
+      <?php endif; ?>
+    </div>
   </div>
-</main>
-</body>
-</html>
+<?php endif; ?>
+
+<section class="rejilla rejilla-4" aria-label="Indicadores del día">
+  <div class="tarjeta kpi">
+    <span class="kpi-ico t-acento"><?= icono('receipt') ?></span>
+    <div><div class="kpi-valor"><?= (int) $hoy['n'] ?></div><div class="kpi-etiqueta"><?= $esAdmin ? 'Ventas de hoy' : 'Mis ventas de hoy' ?></div></div>
+  </div>
+  <div class="tarjeta kpi">
+    <span class="kpi-ico t-ok"><?= icono('cash') ?></span>
+    <div><div class="kpi-valor"><?= e(soles($hoy['total'])) ?></div><div class="kpi-etiqueta">Vendido hoy (sin anuladas)</div></div>
+  </div>
+  <div class="tarjeta kpi" data-tip="Productos activos cuyo stock actual es igual o menor a su stock mínimo">
+    <span class="kpi-ico <?= $nStockBajo > 0 ? 't-aviso' : 't-ok' ?>"><?= icono($nStockBajo > 0 ? 'alert' : 'box') ?></span>
+    <div><div class="kpi-valor"><?= $nStockBajo ?> <small class="muted" style="font-size:.9rem;font-weight:500">de <?= $nProductos ?></small></div><div class="kpi-etiqueta">Productos con stock bajo</div></div>
+  </div>
+  <div class="tarjeta kpi">
+    <span class="kpi-ico <?= $anuladasHoy > 0 ? 't-error' : 't-info' ?>"><?= icono('ban') ?></span>
+    <div><div class="kpi-valor"><?= $anuladasHoy ?></div><div class="kpi-etiqueta">Ventas anuladas hoy</div></div>
+  </div>
+</section>
+
+<div class="rejilla rejilla-2" style="margin-top:1rem">
+  <section class="tarjeta">
+    <div class="tarjeta-cab">
+      <h2><?= icono('receipt') ?> Últimas ventas de hoy</h2>
+      <?php if (pagina_disponible('ventas.php')): ?><a class="btn btn-sec btn-chico" href="ventas.php">Ver historial</a><?php endif; ?>
+    </div>
+    <?php if (!$ultimas): ?>
+      <?= estado_vacio('inbox', 'Aún no hay ventas hoy', 'Cuando registres una venta aparecerá aquí con su comprobante y total.') ?>
+    <?php else: ?>
+      <div class="tabla-wrap"><table class="tabla">
+        <thead><tr><th>Comprobante</th><th>Cliente</th><th>Hora</th><th class="num">Total</th></tr></thead>
+        <tbody>
+        <?php foreach ($ultimas as $v): ?>
+          <tr class="<?= $v['estado'] === 'ANULADA' ? 'inactivo' : '' ?>">
+            <td class="mono"><?= e($v['serie'] . '-' . str_pad((string) $v['numero'], 8, '0', STR_PAD_LEFT)) ?>
+              <?= $v['estado'] === 'ANULADA' ? chip('Anulada', 'error') : '' ?></td>
+            <td><?= e($v['cliente']) ?></td>
+            <td><?= e(date('H:i', strtotime($v['fecha_venta']))) ?></td>
+            <td class="num"><?= e(soles($v['total'])) ?></td>
+          </tr>
+        <?php endforeach; ?>
+        </tbody>
+      </table></div>
+    <?php endif; ?>
+  </section>
+
+  <section class="tarjeta">
+    <div class="tarjeta-cab">
+      <h2><?= icono('alert') ?> Stock bajo</h2>
+      <?php if (pagina_disponible('productos.php')): ?><a class="btn btn-sec btn-chico" href="productos.php?stock=bajo">Ver todos</a><?php endif; ?>
+    </div>
+    <?php if (!$stockBajo): ?>
+      <?= estado_vacio('check', 'Todo el stock está en orden', 'Ningún producto activo está en su stock mínimo o por debajo.') ?>
+    <?php else: ?>
+      <div class="tabla-wrap"><table class="tabla">
+        <thead><tr><th>Producto</th><th class="num">Stock</th><th class="num">Mínimo</th></tr></thead>
+        <tbody>
+        <?php foreach ($stockBajo as $p): ?>
+          <tr>
+            <td><span class="mono muted"><?= e($p['codigo']) ?></span> <?= e($p['nombre']) ?></td>
+            <td class="num"><?= (float) $p['stock_actual'] == 0 ? chip('Agotado', 'error') : chip(cantidad_fmt($p['stock_actual'], $p['unidad_medida']) . ' ' . $p['unidad_medida'], 'aviso') ?></td>
+            <td class="num"><?= e(cantidad_fmt($p['stock_minimo'], $p['unidad_medida'])) ?></td>
+          </tr>
+        <?php endforeach; ?>
+        </tbody>
+      </table></div>
+    <?php endif; ?>
+  </section>
+</div>
+
+<section class="tarjeta" style="margin-top:1rem">
+  <div class="tarjeta-cab"><h2><?= icono('home') ?> Accesos rápidos</h2></div>
+  <div class="accesos">
+  <?php foreach (menu_para($u) as $g): foreach ($g['items'] as $i):
+      if ($i['id'] === 'inicio') continue;
+      $listo = pagina_disponible($i['archivo']); ?>
+    <a class="acceso<?= $listo ? '' : ' deshabilitado' ?>" href="<?= $listo ? e($i['archivo']) : '#' ?>" <?= $listo ? '' : 'aria-disabled="true" tabindex="-1"' ?>>
+      <?= icono($i['icono']) ?>
+      <strong><?= e($i['texto']) ?><?php if (!empty($i['atajo'])): ?> <kbd><?= e($i['atajo']) ?></kbd><?php endif; ?></strong>
+      <small><?= $listo ? e($g['grupo'] ?: 'General') : 'Disponible en la Fase ' . (int) $i['fase'] ?></small>
+    </a>
+  <?php endforeach; endforeach; ?>
+  </div>
+</section>
+
+<?php pagina_fin(); ?>
