@@ -56,6 +56,12 @@
     t.querySelector('.toast-tiempo').addEventListener('animationend', cerrar);
     cont.appendChild(t);
     while (cont.children.length > 4) cont.firstElementChild.remove();
+    // Los <dialog> abiertos están en la "capa superior": el contenedor de avisos se vuelve a mostrar
+    // como popover para quedar por encima de ellos (si el navegador no lo soporta, queda como antes)
+    if (cont.showPopover) {
+      if (!cont.hasAttribute('popover')) cont.setAttribute('popover', 'manual');
+      try { if (cont.matches(':popover-open')) cont.hidePopover(); cont.showPopover(); } catch (e) { /* sin soporte */ }
+    }
     return cerrar;
   };
 
@@ -313,6 +319,47 @@
     if (aviso && ev.getModifierState) aviso.classList.toggle('visible', ev.getModifierState('CapsLock'));
   }));
 
+  /* ---------------- Fuerza de contraseña, generador y campos solo numéricos ---------------- */
+  function fuerzaClave(c) {
+    if (!c) return null;
+    let p = 0;
+    if (c.length >= 8) p++;
+    if (c.length >= 12) p++;
+    if (/[a-z]/.test(c) && /[A-Z]/.test(c)) p++;
+    if (/\d/.test(c)) p++;
+    if (/[^A-Za-z0-9]/.test(c)) p++;
+    if (c.length < 6) return { nivel: 0, texto: 'Muy corta (mínimo 6)' };
+    return p <= 1 ? { nivel: 1, texto: 'Débil: agrega números o más caracteres' } : p <= 3 ? { nivel: 2, texto: 'Aceptable' } : { nivel: 3, texto: 'Fuerte' };
+  }
+  document.addEventListener('input', (ev) => {
+    const el = ev.target;
+    if (el.matches && el.matches('[data-solo-digitos]')) { const l = el.value.replace(/\D/g, ''); if (l !== el.value) el.value = l; }
+    if (!el.matches || !el.matches('[data-fuerza]')) return;
+    const campo = el.closest('.campo');
+    let m = $('.fuerza', campo);
+    if (!m) {
+      m = document.createElement('div');
+      m.className = 'fuerza';
+      m.innerHTML = '<div class="fuerza-barra"><span></span><span></span><span></span></div><small></small>';
+      el.closest('.control').after(m);
+    }
+    const f = fuerzaClave(el.value);
+    m.hidden = !f;
+    if (f) { m.dataset.nivel = f.nivel; $('small', m).textContent = 'Seguridad: ' + f.texto; }
+  });
+  document.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-generar-clave]');
+    if (!b) return;
+    // Sin caracteres que se confunden (0/O, 1/l/I) para poder dictarla
+    const abc = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const r = new Uint32Array(10);
+    crypto.getRandomValues(r);
+    const clave = Array.from(r, (n) => abc[n % abc.length]).join('');
+    const input = $(b.dataset.generarClave);
+    [input, $(b.dataset.confirmar)].forEach((el) => { if (!el) return; el.value = clave; el.type = 'text'; el.dataset.tocado = '1'; el.dispatchEvent(new Event('input', { bubbles: true })); SB.validarCampo(el); });
+    SB.toast('Se generó la contraseña ' + clave + '. Anótala antes de guardar.', 'info', { titulo: 'Contraseña generada', duracion: 9000 });
+  });
+
   /* ---------------- Menú lateral en móvil ---------------- */
   const btnMenu = $('#btn-menu');
   const abrirMenu = (si) => {
@@ -495,6 +542,24 @@
     if (input) input.addEventListener('input', SB.debounce(aplicar, 120));
     aplicar();
     return aplicar;
+  };
+
+  /* ---------------- Documentos de identidad (mismas reglas que app/personas.php) ---------------- */
+  SB.DOCS = {
+    DNI: { largo: 8, modo: 'numeric', ejemplo: '45871236', ayuda: '8 dígitos', etiquetaNombre: 'Nombres y apellidos' },
+    RUC: { largo: 11, modo: 'numeric', ejemplo: '20512345678', ayuda: '11 dígitos; empieza por 10, 15, 17 o 20', etiquetaNombre: 'Razón social' },
+    CE:  { largo: 12, modo: 'text', ejemplo: '001234567', ayuda: 'De 9 a 12 letras o números', etiquetaNombre: 'Nombres y apellidos' }
+  };
+  SB.errorDocumento = function (tipo, n) {
+    n = String(n || '').replace(/\s+/g, '');
+    if (tipo === 'DNI') return /^\d{8}$/.test(n) ? '' : (/\D/.test(n) ? 'El DNI solo lleva números.' : 'El DNI debe tener 8 dígitos (llevas ' + n.length + ').');
+    if (tipo === 'RUC') {
+      if (/\D/.test(n)) return 'El RUC solo lleva números.';
+      if (n.length !== 11) return 'El RUC debe tener 11 dígitos (llevas ' + n.length + ').';
+      return /^(10|15|17|20)/.test(n) ? '' : 'El RUC debe empezar por 10, 15, 17 o 20.';
+    }
+    if (tipo === 'CE') return /^[A-Za-z0-9]{9,12}$/.test(n) ? '' : (/[^A-Za-z0-9]/.test(n) ? 'Solo letras y números, sin espacios ni guiones.' : 'El carné de extranjería tiene de 9 a 12 caracteres (llevas ' + n.length + ').');
+    return 'Elige el tipo de documento.';
   };
 
   /** Copia el texto de cada <th> a data-label de sus celdas (para la vista de tarjetas en móvil) */

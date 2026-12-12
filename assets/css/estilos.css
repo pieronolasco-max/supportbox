@@ -383,3 +383,22 @@ input[type=number] { -moz-appearance: textfield; appearance: textfield; }
   .tabla.apilable td.acciones { justify-content: flex-end; border-top: 1px solid var(--borde); margin-top: .3rem; padding-top: .5rem; }
   .tabla.apilable td.acciones::before { display: none; }
 }
+
+/* ---------------- Fase 4: personas ---------------- */
+.segmentado.tres { grid-template-columns: repeat(3, 1fr); }
+.enlace { border: 0; background: none; padding: 0; color: var(--acento); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.fuerza { display: flex; align-items: center; gap: .6rem; }
+.fuerza-barra { display: flex; gap: 3px; }
+.fuerza-barra span { width: 34px; height: 5px; border-radius: 3px; background: var(--borde); transition: background .2s; }
+.fuerza small { font-size: .78rem; color: var(--texto-3); }
+.fuerza[data-nivel="0"] span:nth-child(1), .fuerza[data-nivel="1"] span:nth-child(1) { background: var(--error); }
+.fuerza[data-nivel="2"] span:nth-child(-n+2) { background: var(--aviso); }
+.fuerza[data-nivel="3"] span { background: var(--ok); }
+.campo-en-linea { flex-direction: row; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.campo-en-linea input { width: auto; }
+.campo-en-linea .msg { flex-basis: 100%; }
+.atajos-fecha { font-size: .88rem; color: var(--texto-3); }
+@media (max-width: 640px) { .segmentado.tres { grid-template-columns: 1fr; } }
+.toasts[popover] { margin: 0; inset: 1rem 1rem auto auto; border: 0; padding: 0; background: transparent; overflow: visible; height: auto; color: inherit; }
+.toasts[popover]:not(:popover-open) { display: none; }
+.toasts[popover]:popover-open { display: flex; }
