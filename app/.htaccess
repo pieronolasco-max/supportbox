@@ -1,0 +1,2 @@
+# La lógica de negocio y la configuración no se sirven por web: solo se incluyen desde las páginas.
+Require all denied

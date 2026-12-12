@@ -1,0 +1,9 @@
+# supportBox: protecciones básicas (XAMPP e InfinityFree usan Apache)
+Options -Indexes
+DirectoryIndex index.php
+
+# No servir archivos ocultos (.git, .claude, .gitignore...) ni documentación/SQL sueltos
+RedirectMatch 404 /\.(git|claude)(/|$)
+<FilesMatch "^\.|\.(md|sql|log|txt)$">
+    Require all denied
+</FilesMatch>

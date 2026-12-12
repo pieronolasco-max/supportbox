@@ -3,3 +3,6 @@ crear_admin.php
 prueba_reglas.php
 .claude/
 
+
+# Credenciales locales de desarrollo
+app/credenciales_locales.txt
