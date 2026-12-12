@@ -402,3 +402,69 @@ input[type=number] { -moz-appearance: textfield; appearance: textfield; }
 .toasts[popover] { margin: 0; inset: 1rem 1rem auto auto; border: 0; padding: 0; background: transparent; overflow: visible; height: auto; color: inherit; }
 .toasts[popover]:not(:popover-open) { display: none; }
 .toasts[popover]:popover-open { display: flex; }
+
+/* ---------------- FUNCIONALIDAD NUEVA: marca, fotos, ficha e íconos/colores de categoría ---------------- */
+fieldset.campo { border: 0; padding: 0; margin: 0; }
+fieldset.campo legend { font-weight: 600; font-size: .88rem; padding: 0; margin-bottom: .35rem; display: flex; align-items: center; gap: .4rem; }
+.nuevo { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--acento); background: var(--acento-claro); padding: .05rem .4rem; border-radius: 999px; cursor: help; }
+
+/* Chip de categoría: ícono en su color + nombre */
+.cat-chip { --c: var(--acento); display: inline-flex; align-items: center; gap: .45rem; font-weight: 600; color: var(--texto); }
+.cat-ico { display: inline-grid; place-items: center; width: 1.9rem; height: 1.9rem; flex: none; border-radius: 8px; color: var(--c); background: color-mix(in srgb, var(--c) 13%, #fff); }
+.cat-ico .ico { width: 1.1rem; height: 1.1rem; }
+
+/* Selectores de ícono y color (modal de categoría) */
+.selector-icono { --c: var(--acento); display: grid; grid-template-columns: repeat(6, 1fr); gap: .4rem; }
+.selector-icono label, .selector-color label { position: relative; cursor: pointer; }
+.selector-icono input, .selector-color input { position: absolute; opacity: 0; pointer-events: none; }
+.selector-icono span { display: grid; place-items: center; height: 2.6rem; border: 1.5px solid var(--borde-2); border-radius: var(--radio); color: var(--texto-2); transition: .12s; }
+.selector-icono span .ico { width: 1.25rem; height: 1.25rem; }
+.selector-icono label:hover span { border-color: var(--c); color: var(--c); }
+.selector-icono input:checked + span { border-color: var(--c); color: var(--c); background: color-mix(in srgb, var(--c) 12%, #fff); box-shadow: inset 0 0 0 1px var(--c); }
+.selector-color { display: flex; flex-wrap: wrap; gap: .5rem; }
+.selector-color span { display: block; width: 2rem; height: 2rem; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); transition: .12s; }
+.selector-color input:checked + span { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--c); }
+.selector-icono input:focus-visible + span, .selector-color input:focus-visible + span { outline: 3px solid #5eead4; outline-offset: 2px; }
+.vista-cat { display: flex; align-items: center; gap: .6rem; padding: .6rem .75rem; background: var(--fondo); border-radius: var(--radio); }
+
+/* Marca junto al nombre */
+.marca { display: inline-block; font-size: .75rem; font-weight: 600; color: var(--texto-2); background: #f1f5f9; border: 1px solid var(--borde); padding: 0 .4rem; border-radius: 6px; vertical-align: 1px; white-space: nowrap; }
+
+/* Foto del producto o ilustración de su categoría */
+.foto { --c: var(--acento); display: block; flex: none; object-fit: cover; background: #fff; border: 1px solid var(--borde); border-radius: 8px; }
+.foto-mini { width: 44px; height: 44px; }
+.foto-media { width: 160px; height: 160px; border-radius: var(--radio); }
+.foto-grande { width: 100%; height: auto; aspect-ratio: 1; max-width: 360px; border-radius: var(--radio-g); }
+.sin-foto { display: grid; place-items: center; color: var(--c); border-color: transparent;
+  background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--c) 7%, #fff), color-mix(in srgb, var(--c) 18%, #fff)); }
+.sin-foto .ico { width: 46%; height: 46%; stroke-width: 1.6; }
+.prod-celda { display: flex; align-items: center; gap: .7rem; min-width: 0; }
+.prod-celda > div { min-width: 0; }
+.prod-celda small { display: block; color: var(--texto-3); }
+button.prod-abrir { all: unset; cursor: pointer; border-radius: 9px; }
+button.prod-abrir:hover .foto { box-shadow: 0 0 0 2px var(--acento-claro); }
+button.prod-abrir:focus-visible { outline: 3px solid #5eead4; outline-offset: 2px; }
+
+/* Campo foto en el formulario de producto */
+.campo-foto { display: flex; gap: 1rem; align-items: center; }
+.campo-foto .foto-media { width: 112px; height: 112px; }
+.campo-foto .botones { display: flex; flex-direction: column; gap: .4rem; align-items: flex-start; }
+.campo-foto input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.campo-foto.quitada .foto { opacity: .35; }
+
+/* Ficha del producto */
+.modal.ficha { width: min(760px, 96vw); }
+.ficha-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.4rem; align-items: start; }
+.ficha-cuerpo .foto-grande { margin: 0 auto; }
+.ficha-datos h3 { font-size: 1.3rem; margin: .35rem 0 .1rem; }
+.ficha-datos .marca { font-size: .85rem; }
+.ficha-precio { font-size: 2rem; font-weight: 800; color: var(--acento-2); margin: .7rem 0 .1rem; }
+.ficha-lista { display: grid; grid-template-columns: auto 1fr; gap: .35rem 1rem; margin: .9rem 0 0; }
+.ficha-lista dt { color: var(--texto-3); font-size: .85rem; }
+.ficha-lista dd { margin: 0; font-weight: 600; }
+@media (max-width: 640px) {
+  .ficha-cuerpo { grid-template-columns: 1fr; }
+  .ficha-cuerpo .foto-grande { max-width: 240px; }
+  .selector-icono { grid-template-columns: repeat(4, 1fr); }
+  .campo-foto { flex-direction: column; align-items: flex-start; }
+}

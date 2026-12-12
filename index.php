@@ -6,6 +6,9 @@
 require_once __DIR__ . '/includes/funciones.php';
 
 $u = requerir_login();
+if ($u['rol'] !== 'ADMIN') {
+    redirigir(inicio_de($u));   // el vendedor no tiene «Inicio» en su menú (pedido para supportBox)
+}
 $pdo = db();
 $esAdmin = $u['rol'] === 'ADMIN';
 $id = (int) $u['id_empleado'];
@@ -14,7 +17,7 @@ $id = (int) $u['id_empleado'];
 $filtro = $esAdmin ? '' : ' AND id_empleado = ' . $id;
 $hoy = fila($pdo, "SELECT COUNT(*) AS n, COALESCE(SUM(total), 0) AS total FROM venta WHERE estado = 'EMITIDA' AND fecha_venta >= CURDATE()" . $filtro);
 $anuladasHoy = (int) valor($pdo, "SELECT COUNT(*) FROM venta WHERE estado = 'ANULADA' AND fecha_venta >= CURDATE()" . $filtro);
-$stockBajo = $pdo->query("SELECT codigo, nombre, unidad_medida, stock_actual, stock_minimo FROM producto
+$stockBajo = $pdo->query("SELECT codigo, nombre, marca, unidad_medida, stock_actual, stock_minimo FROM producto
                            WHERE estado = 'A' AND stock_actual <= stock_minimo
                            ORDER BY (stock_actual = 0) DESC, stock_actual / NULLIF(stock_minimo, 0), nombre LIMIT 6")->fetchAll();
 $nStockBajo = (int) valor($pdo, "SELECT COUNT(*) FROM producto WHERE estado = 'A' AND stock_actual <= stock_minimo");
@@ -115,7 +118,7 @@ pagina_inicio($u, $saludo . ', ' . explode(' ', $u['nombre'])[0], 'inicio', [
         <tbody>
         <?php foreach ($stockBajo as $p): ?>
           <tr>
-            <td><span class="mono muted"><?= e($p['codigo']) ?></span> <?= e($p['nombre']) ?></td>
+            <td><span class="mono muted"><?= e($p['codigo']) ?></span> <?= e($p['nombre']) ?><?= $p['marca'] ? ' <span class="marca">' . e($p['marca']) . '</span>' : '' ?></td>
             <td class="num"><?= (float) $p['stock_actual'] == 0 ? chip('Agotado', 'error') : chip(cantidad_fmt($p['stock_actual'], $p['unidad_medida']) . ' ' . $p['unidad_medida'], 'aviso') ?></td>
             <td class="num"><?= e(cantidad_fmt($p['stock_minimo'], $p['unidad_medida'])) ?></td>
           </tr>

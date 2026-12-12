@@ -1,4 +1,5 @@
-/* Productos: filtros en vivo, modales de crear/editar, ingreso de stock con vista previa y kárdex */
+/* Productos: filtros en vivo, modales de crear/editar, ingreso de stock con vista previa y kárdex.
+   Funcionalidad nueva: marca, foto con vista previa (validada antes de enviar) y ficha del producto. */
 (function () {
   'use strict';
   const { $, $$ } = SB;
@@ -96,10 +97,84 @@
     } else {
       nota.innerHTML = SB.icono('info') + '<div>El producto se crea con <strong>stock 0</strong>. Después de guardarlo podrás ingresar su stock inicial.</div>';
     }
+    actualFoto = p;
+    soltarTemporal();
+    errorFoto('');
+    fProd.elements.quitar_foto.value = '';
+    pintarFoto();
+    ayudaMarca();
     actualizarUnidad();
     desglose();
     SB.abrirModal('modal-producto');
   }
+  /* ---------- Foto: vista previa, validación de tipo y tamaño y «Quitar foto» (funcionalidad nueva) ---------- */
+  const inFoto = $('#p-foto');
+  const vistaFoto = $('#p-foto-vista');
+  const btnQuitar = $('#p-foto-quitar');
+  const campoFoto = $('#campo-foto').closest('.campo');
+  const TIPOS_FOTO = ['image/jpeg', 'image/png', 'image/webp'];
+  const MAX = SB.datos.fotoMaxBytes || 5 * 1024 * 1024;
+  let urlTemporal = null;
+  const peso = (b) => b < 1024 * 1024 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1024 / 1024).toFixed(1) + ' MB';
+  let actualFoto = null;   // producto que se edita (o null si es nuevo)
+
+  function ilustracion() {
+    // Sin foto: la ilustración de la categoría elegida en el formulario
+    const opt = $('#p-categoria').selectedOptions[0];
+    const ico = opt && opt.dataset.icono ? opt.dataset.icono : 'caja';
+    const color = opt && opt.dataset.color ? opt.dataset.color : '#0f766e';
+    const plantilla = $('#ico-cat-' + ico);
+    return '<span class="foto foto-media sin-foto" style="--c:' + color + '" role="img" aria-label="Sin foto">' + (plantilla ? plantilla.innerHTML : '') + '</span>';
+  }
+  function pintarFoto() {
+    const quitada = fProd.elements.quitar_foto.value === '1';
+    let src = null;
+    if (inFoto.files[0] && urlTemporal) src = urlTemporal;
+    else if (actualFoto && actualFoto.foto_url && !quitada) src = actualFoto.foto_url;
+    vistaFoto.innerHTML = src ? '<img class="foto foto-media" alt="Vista previa de la foto" src="' + SB.escapar(src) + '">' : ilustracion();
+    btnQuitar.hidden = !src;
+    $('#p-foto-texto').textContent = src ? 'Cambiar foto' : 'Elegir foto';
+    const ayuda = $('#p-foto-ayuda');
+    if (inFoto.files[0]) {
+      const f = inFoto.files[0];
+      ayuda.textContent = 'Nueva: ' + f.name + ' (' + peso(f.size) + '). Se reducirá al guardar.';
+    } else if (quitada) ayuda.textContent = 'La foto se quitará al guardar. Se mostrará el ícono de su categoría.';
+    else ayuda.textContent = src ? 'Foto actual. Puedes cambiarla o quitarla.' : 'Opcional. Sin foto se muestra el ícono de su categoría.';
+  }
+  function errorFoto(msg) {
+    campoFoto.classList.toggle('invalido', !!msg);
+    $('#p-foto-error').textContent = msg || '';
+  }
+  function soltarTemporal() { if (urlTemporal) URL.revokeObjectURL(urlTemporal); urlTemporal = null; }
+  inFoto.addEventListener('change', () => {
+    soltarTemporal();
+    errorFoto('');
+    const f = inFoto.files[0];
+    if (f && !TIPOS_FOTO.includes(f.type)) { inFoto.value = ''; errorFoto('«' + f.name + '» no es JPG, PNG ni WEBP. Elige otra imagen.'); }
+    else if (f && f.size > MAX) { inFoto.value = ''; errorFoto('La foto pesa ' + peso(f.size) + ' y el máximo es 5 MB.'); }
+    else if (f) { urlTemporal = URL.createObjectURL(f); fProd.elements.quitar_foto.value = ''; }
+    pintarFoto();
+  });
+  btnQuitar.addEventListener('click', () => {
+    if (inFoto.files[0]) { inFoto.value = ''; soltarTemporal(); }   // descarta la recién elegida
+    else fProd.elements.quitar_foto.value = '1';                   // marca la actual para quitarla
+    errorFoto('');
+    pintarFoto();
+    SB.toast('Foto quitada. Se aplicará al guardar; si cancelas, no cambia nada.', 'info');
+  });
+  $('#p-categoria').addEventListener('change', pintarFoto);
+
+  // Marca: indica si es una marca ya registrada o una nueva
+  const marcas = $$('#lista-marcas option').map((o) => o.value);
+  const inMarca = $('#p-marca');
+  const ayudaMarca = () => {
+    const v = inMarca.value.trim();
+    const ya = marcas.find((m) => norm(m) === norm(v));
+    $('#ayuda-marca').textContent = !v ? 'Escribe y elige una de las ' + marcas.length + ' marcas registradas, o una nueva.'
+      : ya ? '✓ Marca registrada: ' + ya + '.' : 'Marca nueva: se agregará a las sugerencias.';
+  };
+  inMarca.addEventListener('input', ayudaMarca);
+
   $$('[data-nuevo-producto]').forEach((b) => b.addEventListener('click', () => abrirProducto(0)));
   $$('[data-editar]').forEach((b) => b.addEventListener('click', () => abrirProducto(Number(b.dataset.editar))));
   SB.atajo('N', () => abrirProducto(0), 'Nuevo producto', { enCampos: false });
@@ -146,7 +221,8 @@
     if (d.modal === 'modal-ingreso') prepararIngreso(Number(d.valores.id_producto));
     if (d.modal === 'modal-producto') {
       $('#mp-titulo').textContent = d.valores.id_producto ? 'Editar producto' : 'Nuevo producto';
-      setTimeout(() => { actualizarUnidad(); desglose(); }, 0);
+      actualFoto = productos[Number(d.valores.id_producto)] || null;
+      setTimeout(() => { actualizarUnidad(); desglose(); pintarFoto(); ayudaMarca(); }, 0);
     }
   });
 
@@ -190,4 +266,12 @@
     }
   }
   $$('[data-kardex]').forEach((b) => b.addEventListener('click', () => abrirKardex(Number(b.dataset.kardex))));
+
+  /* ---------- Ficha: acciones del administrador ---------- */
+  const desdeFicha = (fn) => (p) => { SB.cerrarModal('modal-ficha'); fn(p.id_producto); };
+  SB.accionesFicha = (p) => [
+    { texto: 'Movimientos', icono: 'clock', clase: 'btn-sec', fn: desdeFicha(abrirKardex) },
+    p.estado === 'A' ? { texto: 'Ingresar stock', icono: 'plus', clase: 'btn-sec', fn: desdeFicha(abrirIngreso) } : null,
+    { texto: 'Editar', icono: 'edit', fn: desdeFicha(abrirProducto) },
+  ].filter(Boolean);
 })();

@@ -1,5 +1,8 @@
 <?php
-/** Categorías (solo ADMIN): crear, editar, activar/desactivar. No se desactiva con productos activos. */
+/**
+ * Categorías (solo ADMIN): crear, editar, activar/desactivar. No se desactiva con productos activos.
+ * FUNCIONALIDAD NUEVA: ícono y color por categoría (se usan en toda la app y en la ilustración de productos sin foto).
+ */
 require_once __DIR__ . '/includes/funciones.php';
 require_once __DIR__ . '/app/catalogo.php';
 
@@ -11,7 +14,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $accion = $_POST['accion'] ?? '';
     $id = ($_POST['id_categoria'] ?? '') === '' ? null : (int) $_POST['id_categoria'];
     if ($accion === 'guardar') {
-        $error = intentar(fn() => guardar_categoria($pdo, $u['id_empleado'], $id, (string) ($_POST['nombre'] ?? '')));
+        $error = intentar(fn() => guardar_categoria($pdo, $u['id_empleado'], $id, (string) ($_POST['nombre'] ?? ''),
+            (string) ($_POST['icono'] ?? 'caja'), (string) ($_POST['color'] ?? '#0f766e')));
         if ($error === null) {
             flash('ok', $id === null ? 'Categoría creada.' : 'Categoría actualizada.');
             redirigir('categorias.php');
@@ -25,11 +29,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$categorias = $pdo->query("SELECT c.id_categoria, c.nombre, c.estado,
+$categorias = $pdo->query("SELECT c.id_categoria, c.nombre, c.icono, c.color, c.estado,
                                   COUNT(p.id_producto) AS total,
                                   COALESCE(SUM(p.estado = 'A'), 0) AS activos
                              FROM categoria c LEFT JOIN producto p ON p.id_categoria = c.id_categoria
-                            GROUP BY c.id_categoria, c.nombre, c.estado
+                            GROUP BY c.id_categoria, c.nombre, c.icono, c.color, c.estado
                             ORDER BY c.estado, c.nombre")->fetchAll();
 $nombres = array_map(fn($c) => ['id' => (int) $c['id_categoria'], 'nombre' => $c['nombre']], $categorias);
 
@@ -58,13 +62,13 @@ pagina_inicio($u, 'Categorías', 'categorias', [
         <tbody>
         <?php foreach ($categorias as $c): $activa = $c['estado'] === 'A'; ?>
           <tr class="<?= $activa ? '' : 'inactivo' ?>" data-texto="<?= e($c['nombre']) ?>">
-            <td class="col-nombre"><strong><?= e($c['nombre']) ?></strong></td>
+            <td class="col-nombre"><?= cat_chip($c) ?></td>
             <td class="num"><?= (int) $c['activos'] ?></td>
             <td class="num"><?= (int) $c['total'] ?></td>
             <td><?= $activa ? chip('Activa', 'ok', 'check') : chip('Inactiva', 'neutro', 'ban') ?></td>
             <td class="acciones">
-              <button type="button" class="btn btn-sec btn-chico" data-editar='<?= e(json_encode(['id_categoria' => (int) $c['id_categoria'], 'nombre' => $c['nombre']], JSON_UNESCAPED_UNICODE)) ?>'
-                      data-tip="Cambiar el nombre"><?= icono('edit') ?> Editar</button>
+              <button type="button" class="btn btn-sec btn-chico" data-editar='<?= e(json_encode(['id_categoria' => (int) $c['id_categoria'], 'nombre' => $c['nombre'], 'icono' => $c['icono'], 'color' => $c['color']], JSON_UNESCAPED_UNICODE)) ?>'
+                      data-tip="Cambiar nombre, ícono o color"><?= icono('edit') ?> Editar</button>
               <form method="post" class="en-linea"
                     data-confirm="<?= $activa ? 'La categoría «' . e($c['nombre']) . '» dejará de aparecer al crear productos.' : 'La categoría «' . e($c['nombre']) . '» volverá a estar disponible.' ?>"
                     data-confirm-titulo="<?= $activa ? '¿Desactivar categoría?' : '¿Activar categoría?' ?>"
@@ -107,6 +111,23 @@ pagina_inicio($u, 'Categorías', 'categorias', [
                data-validador="categoriaUnica" data-msg-requerido="Escribe el nombre de la categoría." autocomplete="off"></div>
         <small class="ayuda">Ejemplo: Abarrotes, Bebidas, Limpieza. No puede repetirse.</small>
       </div>
+      <fieldset class="campo">
+        <legend>Ícono <span class="nuevo" data-tip="Funcionalidad nueva: ayuda a reconocer la categoría de un vistazo">Nuevo</span></legend>
+        <div class="selector-icono" style="--c:#0f766e">
+          <?php foreach (iconos_categoria() as $ico => $desc): ?>
+            <label data-tip="<?= e($desc) ?>"><input type="radio" name="icono" value="<?= e($ico) ?>" <?= $ico === 'caja' ? 'checked' : '' ?> aria-label="<?= e($desc) ?>"><span><?= icono($ico) ?></span></label>
+          <?php endforeach; ?>
+        </div>
+      </fieldset>
+      <fieldset class="campo">
+        <legend>Color</legend>
+        <div class="selector-color">
+          <?php foreach (colores_categoria() as $hex => $desc): ?>
+            <label data-tip="<?= e($desc) ?>"><input type="radio" name="color" value="<?= e($hex) ?>" <?= $hex === '#0f766e' ? 'checked' : '' ?> aria-label="<?= e($desc) ?>"><span style="--c:<?= e($hex) ?>"></span></label>
+          <?php endforeach; ?>
+        </div>
+      </fieldset>
+      <div class="vista-cat" aria-live="polite"><span class="muted">Así se verá:</span> <span id="cat-vista"><?= cat_chip(['nombre' => 'Nueva categoría', 'icono' => 'caja', 'color' => '#0f766e']) ?></span></div>
     </div>
     <div class="modal-pie">
       <span class="izq"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> guardar</span>

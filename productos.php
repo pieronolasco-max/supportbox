@@ -1,30 +1,46 @@
 <?php
 /**
- * Productos. Todos los empleados ven el catálogo y su stock; solo ADMIN crea, edita,
- * ingresa stock y activa/desactiva (además, cada función de negocio vuelve a validar el rol).
+ * Productos (solo ADMIN: el vendedor solo ve Nueva venta, Mi caja, Mis ventas y Clientes; consulta productos en Nueva venta).
+ * Crear, editar, ingresar stock y activar/desactivar (cada función de negocio vuelve a validar el rol).
+ * FUNCIONALIDAD NUEVA: marca, foto del producto (redimensionada con GD) y ficha con foto grande.
  */
 require_once __DIR__ . '/includes/funciones.php';
 require_once __DIR__ . '/app/catalogo.php';
 require_once __DIR__ . '/app/stock.php';
 
-$u = requerir_login();
+$u = pagina_admin('Productos', 'productos');
 $pdo = db();
-$esAdmin = $u['rol'] === 'ADMIN';
+$esAdmin = true;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    validar_post();
-    if (!$esAdmin) {
-        flash('error', 'Solo el administrador puede modificar productos.');
+    // Si el envío supera post_max_size, PHP descarta TODO el formulario (también el token): se explica la causa real
+    if (!$_POST && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+        flash('error', 'La foto es demasiado grande para el servidor. Elige una de máximo 5 MB.');
         redirigir('productos.php');
     }
+    validar_post();
     $accion = $_POST['accion'] ?? '';
     $id = ($_POST['id_producto'] ?? '') === '' ? null : (int) $_POST['id_producto'];
 
     if ($accion === 'guardar') {
         $nuevoId = null;
-        $error = intentar(function () use ($pdo, $u, $id, &$nuevoId) {
+        $prep = null;
+        $conFoto = isset($_FILES['foto']) && $_FILES['foto']['error'] !== UPLOAD_ERR_NO_FILE;
+        $error = intentar(function () use ($pdo, $u, $id, &$nuevoId, &$prep) {
+            $prep = foto_preparar($_FILES['foto'] ?? null);   // primero la foto: si no sirve, no se guarda nada
             $nuevoId = guardar_producto($pdo, $u['id_empleado'], $id, $_POST);
+            if ($prep !== null) {
+                foto_colocar($pdo, $u['id_empleado'], $nuevoId, $prep);
+            } elseif (($_POST['quitar_foto'] ?? '') === '1') {
+                foto_quitar($pdo, $u['id_empleado'], $nuevoId);
+            } else {
+                foto_seguir_codigo($pdo, $nuevoId);   // si cambió el código, la foto se renombra
+            }
         });
+        foto_descartar($error === null ? null : $prep);
+        if ($error === null && !empty($prep['aviso'])) {
+            flash('aviso', $prep['aviso']);
+        }
         if ($error === null) {
             if ($id === null) {
                 flash('ok', 'Producto creado con stock 0. Ahora ingresa su stock inicial.');
@@ -33,7 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash('ok', 'Producto actualizado.');
             redirigir('productos.php');
         }
-        reabrir_modal('modal-producto', $_POST, $error);
+        reabrir_modal('modal-producto', $_POST, $error . ($conFoto ? ' Por seguridad, el navegador no conserva la foto elegida: vuelve a elegirla.' : ''));
     } elseif ($accion === 'ingreso') {
         $error = intentar(fn() => registrar_ingreso($pdo, $u['id_empleado'], (int) $id, (string) ($_POST['cantidad'] ?? ''), (string) ($_POST['observacion'] ?? '')));
         if ($error === null) {
@@ -51,10 +67,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$productos = $pdo->query("SELECT p.*, c.nombre AS categoria, c.estado AS estado_cat
+$productos = $pdo->query("SELECT p.*, c.nombre AS categoria, c.estado AS estado_cat, c.icono AS cat_icono, c.color AS cat_color
                             FROM producto p JOIN categoria c ON c.id_categoria = p.id_categoria
-                           ORDER BY p.estado, p.nombre")->fetchAll();
-$categorias = $pdo->query('SELECT id_categoria, nombre, estado FROM categoria ORDER BY nombre')->fetchAll();
+                           ORDER BY p.estado, p.nombre, p.marca")->fetchAll();
+$categorias = $pdo->query('SELECT id_categoria, nombre, icono, color, estado FROM categoria ORDER BY nombre')->fetchAll();
+$marcas = marcas_registradas($pdo);
 
 $cuenta = ['activos' => 0, 'bajo' => 0, 'agotado' => 0, 'inactivos' => 0];
 $paraJs = [];
@@ -71,20 +88,15 @@ foreach ($productos as &$p) {
     } else {
         $cuenta['inactivos']++;
     }
-    $paraJs[(int) $p['id_producto']] = [
-        'id_producto' => (int) $p['id_producto'], 'codigo' => $p['codigo'], 'nombre' => $p['nombre'],
-        'id_categoria' => (int) $p['id_categoria'], 'unidad_medida' => $p['unidad_medida'],
-        'precio_venta' => $p['precio_venta'], 'stock_minimo' => rtrim(rtrim($p['stock_minimo'], '0'), '.'),
-        'stock_actual' => $p['stock_actual'], 'estado' => $p['estado'],
-    ];
+    $paraJs[(int) $p['id_producto']] = datos_ficha($p);
 }
 unset($p);
 
-$acciones = $esAdmin ? '<button type="button" class="btn" data-nuevo-producto>' . icono('plus') . ' Nuevo producto <kbd class="kbd-btn">N</kbd></button>' : '';
+$acciones = '<button type="button" class="btn" data-nuevo-producto>' . icono('plus') . ' Nuevo producto <kbd class="kbd-btn">N</kbd></button>';
 pagina_inicio($u, 'Productos', 'productos', [
-    'subtitulo' => $esAdmin ? 'Catálogo, precios (con IGV) y stock.' : 'Consulta precios y stock disponible.',
+    'subtitulo' => 'Catálogo, precios (con IGV), fotos y stock. Toca un producto para ver su ficha.',
     'acciones'  => $acciones,
-    'atajos'    => $esAdmin ? [['tecla' => 'N', 'texto' => 'Nuevo producto']] : [],
+    'atajos'    => [['tecla' => 'N', 'texto' => 'Nuevo producto']],
 ]);
 
 function chip_stock(array $p): string
@@ -109,7 +121,7 @@ function chip_stock(array $p): string
   <div class="barra-filtros">
     <div class="control buscador">
       <?= icono('search') ?>
-      <input type="search" id="buscar" placeholder="Buscar por código o nombre…" aria-label="Buscar producto" data-buscar autocomplete="off">
+      <input type="search" id="buscar" placeholder="Buscar por código, nombre o marca…" aria-label="Buscar producto" data-buscar autocomplete="off">
     </div>
     <select id="filtro-categoria" aria-label="Filtrar por categoría">
       <option value="">Todas las categorías</option>
@@ -131,11 +143,13 @@ function chip_stock(array $p): string
         </tr></thead>
         <tbody>
         <?php foreach ($productos as $p): $activo = $p['estado'] === 'A'; $id = (int) $p['id_producto']; ?>
-          <tr class="<?= $activo ? '' : 'inactivo' ?>" data-id="<?= $id ?>" data-texto="<?= e($p['codigo'] . ' ' . $p['nombre'] . ' ' . $p['categoria']) ?>"
+          <tr class="<?= $activo ? '' : 'inactivo' ?>" data-id="<?= $id ?>" data-texto="<?= e($p['codigo'] . ' ' . $p['nombre'] . ' ' . $p['marca'] . ' ' . $p['categoria']) ?>"
               data-cat="<?= (int) $p['id_categoria'] ?>" data-estado="<?= e($p['estado']) ?>" data-nivel="<?= e($p['nivel']) ?>">
             <td class="mono"><?= e($p['codigo']) ?></td>
-            <td class="col-nombre"><strong><?= e($p['nombre']) ?></strong><small class="muted bloque"><?= $p['unidad_medida'] === 'KG' ? 'Se vende por kg' : 'Se vende por unidad' ?></small></td>
-            <td><?= e($p['categoria']) ?><?= $p['estado_cat'] === 'I' ? ' ' . chip('inactiva', 'neutro') : '' ?></td>
+            <td class="col-nombre"><div class="prod-celda">
+              <button type="button" class="prod-abrir" data-ficha="<?= $id ?>" aria-label="Ver ficha de <?= e($p['nombre']) ?>" data-tip="Ver ficha"><?= foto_producto($p) ?></button>
+              <div><?= nombre_producto($p) ?><small><?= $p['unidad_medida'] === 'KG' ? 'Se vende por kg' : 'Se vende por unidad' ?></small></div></div></td>
+            <td><?= cat_chip(['nombre' => $p['categoria'], 'icono' => $p['cat_icono'], 'color' => $p['cat_color']]) ?><?= $p['estado_cat'] === 'I' ? ' ' . chip('inactiva', 'neutro') : '' ?></td>
             <td class="num"><?= e(soles($p['precio_venta'])) ?></td>
             <td class="num"><?= chip_stock($p) ?></td>
             <td><?= $activo ? chip('Activo', 'ok', 'check') : chip('Inactivo', 'neutro', 'ban') ?></td>
@@ -174,10 +188,11 @@ function chip_stock(array $p): string
 <?php if ($esAdmin): ?>
 <!-- Crear / editar producto -->
 <dialog class="modal ancho" id="modal-producto" aria-labelledby="mp-titulo">
-  <form method="post" data-validar>
+  <form method="post" data-validar enctype="multipart/form-data">
     <?= csrf_campo() ?>
     <input type="hidden" name="accion" value="guardar">
     <input type="hidden" name="id_producto" value="">
+    <input type="hidden" name="quitar_foto" value="">
     <div class="modal-cab"><span class="modal-ico t-acento"><?= icono('box') ?></span><h2 id="mp-titulo">Nuevo producto</h2>
       <button type="button" class="btn-icono" data-cerrar-modal aria-label="Cerrar"><?= icono('x') ?></button></div>
     <div class="modal-cuerpo">
@@ -194,7 +209,7 @@ function chip_stock(array $p): string
           <select id="p-categoria" name="id_categoria" required data-msg-requerido="Elige una categoría.">
             <option value="">Elige…</option>
             <?php foreach ($categorias as $c): ?>
-              <option value="<?= (int) $c['id_categoria'] ?>" <?= $c['estado'] === 'I' ? 'disabled data-inactiva' : '' ?>><?= e($c['nombre']) ?><?= $c['estado'] === 'I' ? ' (inactiva)' : '' ?></option>
+              <option value="<?= (int) $c['id_categoria'] ?>" data-icono="<?= e($c['icono']) ?>" data-color="<?= e(color_css($c['color'])) ?>" <?= $c['estado'] === 'I' ? 'disabled data-inactiva' : '' ?>><?= e($c['nombre']) ?><?= $c['estado'] === 'I' ? ' (inactiva)' : '' ?></option>
             <?php endforeach; ?>
           </select>
           <?php if (pagina_disponible('categorias.php')): ?><small class="ayuda">¿No está? <a href="categorias.php">Crear categoría</a></small><?php endif; ?>
@@ -204,6 +219,25 @@ function chip_stock(array $p): string
           <div class="control"><input type="text" id="p-nombre" name="nombre" required minlength="2" maxlength="120" data-contador autocomplete="off"
                  data-msg-requerido="Escribe el nombre del producto."></div>
           <small class="ayuda">Como aparecerá en la boleta. Ejemplo: Aceite vegetal 1 L</small>
+        </div>
+        <div class="campo">
+          <label for="p-marca">Marca <span class="nuevo" data-tip="Funcionalidad nueva">Nuevo</span> <?= ayuda_tip('Opcional. Cada marca es un producto distinto, con su propio código, precio y stock (ej.: Aceite 1 L Primor y Aceite 1 L Cocinero).') ?></label>
+          <div class="control"><input type="text" id="p-marca" name="marca" maxlength="60" list="lista-marcas" autocomplete="off" placeholder="Sin marca (granel)"></div>
+          <datalist id="lista-marcas"><?php foreach ($marcas as $m): ?><option value="<?= e($m) ?>"><?php endforeach; ?></datalist>
+          <small class="ayuda" id="ayuda-marca">Escribe y elige una de las <?= count($marcas) ?> marcas registradas, o una nueva.</small>
+        </div>
+        <div class="campo">
+          <span class="etiqueta">Foto <span class="nuevo" data-tip="Funcionalidad nueva: el vendedor reconoce el producto por su imagen">Nuevo</span> <?= ayuda_tip('JPG, PNG o WEBP de hasta 5 MB. Se reduce sola a 600 px y se comprime para que cargue rápido.') ?></span>
+          <div class="campo-foto" id="campo-foto">
+            <div id="p-foto-vista"></div>
+            <div class="botones">
+              <label class="btn btn-sec btn-chico" for="p-foto"><?= icono('image') ?> <span id="p-foto-texto">Elegir foto</span></label>
+              <input type="file" id="p-foto" name="foto" accept="image/jpeg,image/png,image/webp">
+              <button type="button" class="btn btn-fantasma btn-chico" id="p-foto-quitar" hidden><?= icono('trash') ?> Quitar foto</button>
+            </div>
+          </div>
+          <small class="ayuda" id="p-foto-ayuda">Opcional. Sin foto se muestra el ícono de su categoría.</small>
+          <small class="msg" id="p-foto-error" role="alert"></small>
         </div>
         <fieldset class="campo completo segmentado-campo">
           <legend class="etiqueta">Unidad de medida <span class="req" aria-hidden="true">*</span></legend>
@@ -234,6 +268,9 @@ function chip_stock(array $p): string
     </div>
   </form>
 </dialog>
+
+<!-- Íconos de categoría para la ilustración "sin foto" de la vista previa -->
+<?php foreach (array_keys(iconos_categoria()) as $ico): ?><template id="ico-cat-<?= e($ico) ?>"><?= icono($ico) ?></template><?php endforeach; ?>
 
 <!-- Ingreso de stock -->
 <dialog class="modal" id="modal-ingreso" aria-labelledby="mi-titulo">
@@ -277,4 +314,7 @@ function chip_stock(array $p): string
 </dialog>
 <?php endif; ?>
 
-<?php pagina_fin(['assets/js/productos.js'], ['productos' => $paraJs, 'esAdmin' => $esAdmin, 'ingresar' => (int) ($_GET['ingresar'] ?? 0), 'filtroInicial' => ($_GET['stock'] ?? '') === 'bajo' ? 'bajo' : 'activos']); ?>
+<?php require __DIR__ . '/includes/ficha_producto.php'; ?>
+
+<?php pagina_fin(['assets/js/ficha.js', 'assets/js/productos.js'], ['productos' => $paraJs, 'esAdmin' => $esAdmin, 'ingresar' => (int) ($_GET['ingresar'] ?? 0), 'filtroInicial' => ($_GET['stock'] ?? '') === 'bajo' ? 'bajo' : 'activos',
+    'fotoMaxBytes' => FOTO_MAX_BYTES, 'gd' => gd_disponible()]); ?>

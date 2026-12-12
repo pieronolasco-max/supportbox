@@ -1,0 +1,6 @@
+# Solo se sirven imágenes; cualquier otro archivo (por ejemplo un .php subido a la fuerza) queda bloqueado.
+Require all denied
+<FilesMatch "\.(webp|jpe?g|png)$">
+    Require all granted
+</FilesMatch>
+Options -Indexes -ExecCGI

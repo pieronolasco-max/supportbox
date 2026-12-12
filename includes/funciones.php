@@ -97,6 +97,23 @@ function intentar(callable $fn): ?string
     }
 }
 
+/**
+ * Página de inicio según el rol. Pedido para supportBox: el vendedor solo usa Nueva venta, Mi caja, Mis ventas y Clientes,
+ * así que entra directo a Nueva venta (o a lo que ya esté construido de esa lista).
+ */
+function inicio_de(array $u): string
+{
+    if ($u['rol'] === 'ADMIN') {
+        return 'index.php';
+    }
+    foreach (['venta_nueva.php', 'caja_mi.php', 'ventas.php'] as $p) {
+        if (pagina_disponible($p)) {
+            return $p;
+        }
+    }
+    return 'clientes.php';
+}
+
 /** Caja ABIERTA del empleado (o null) */
 function caja_abierta_de(PDO $pdo, int $idEmpleado): ?array
 {
@@ -174,6 +191,20 @@ function icono(string $nombre, string $clase = ''): string
         'down'     => '<path d="M12 5v14M19 12l-7 7-7-7"/>',
         'filter'   => '<path d="M3 4h18l-7 9v6l-4 2v-8z"/>',
         'calendar' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+        'image'    => '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',
+        // Íconos de categoría (ver iconos_categoria() en app/catalogo.php)
+        'caja'        => '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+        'canasta'     => '<path d="M3 10h18l-2 10H5z"/><path d="M8 10l4-6 4 6M9 14v3M12 14v3M15 14v3"/>',
+        'botella'     => '<path d="M10 2h4v3l1.5 3v12a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2V8L10 5z"/><path d="M8.5 13h7"/>',
+        'leche'       => '<path d="M8 2h8v3l2 4v13H6V9l2-4z"/><path d="M6 9h12M10 14h4"/>',
+        'limpieza'    => '<path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8z"/>',
+        'herramienta' => '<path d="M14 4l6 6-3 3-6-6z"/><path d="M11 7 3 15a2 2 0 0 0 3 3l8-8"/>',
+        'lapiz'       => '<path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M13 7l4 4"/>',
+        'galleta'     => '<circle cx="12" cy="12" r="9"/><path d="M8.5 9h.01M14 8h.01M15.5 13.5h.01M10 15h.01M12 11.5h.01"/>',
+        'manzana'     => '<path d="M12 7c-2-2-7-1.5-7 4 0 4 3 9 5 9 1 0 1.3-.5 2-.5s1 .5 2 .5c2 0 5-5 5-9 0-5.5-5-6-7-4z"/><path d="M12 7c0-2 1-4 3-4"/>',
+        'pan'         => '<path d="M4 11a4 4 0 0 1 3-6h10a4 4 0 0 1 3 6v9H4z"/><path d="M9 11v9M15 11v9"/>',
+        'cuidado'     => '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
+        'congelado'   => '<path d="M12 2v20M4 7l16 10M20 7 4 17"/>',
     ];
     $svg = $p[$nombre] ?? $p['info'];
     return '<svg class="ico ' . e($clase) . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . $svg . '</svg>';
@@ -199,6 +230,59 @@ function chip(string $texto, string $tipo = 'neutro', string $ico = ''): string
 function ayuda_tip(string $texto): string
 {
     return '<span class="tip-ico" tabindex="0" role="note" data-tip="' . e($texto) . '" aria-label="' . e($texto) . '">?</span>';
+}
+
+/* ---------------- FUNCIONALIDAD NUEVA: categorías con ícono/color, marca y fotos ---------------- */
+require_once __DIR__ . '/../app/fotos.php';
+
+/** Color seguro para un atributo style (viene de la BD, que ya lo restringe con un CHECK) */
+function color_css(?string $c): string
+{
+    return is_string($c) && preg_match('/^#[0-9a-fA-F]{6}$/', $c) ? $c : '#0f766e';
+}
+
+/** Chip de categoría: ícono en su color + nombre. $c: nombre, icono, color */
+function cat_chip(array $c, bool $conNombre = true): string
+{
+    return '<span class="cat-chip" style="--c:' . color_css($c['color'] ?? null) . '"' . ($conNombre ? '' : ' data-tip="' . e($c['nombre'] ?? '') . '"') . '>'
+        . '<span class="cat-ico">' . icono($c['icono'] ?? 'caja') . '</span>' . ($conNombre ? e($c['nombre'] ?? '') : '') . '</span>';
+}
+
+/**
+ * Foto del producto, o una ilustración con el ícono y color de su categoría si no tiene.
+ * $p: nombre, foto, cat_icono, cat_color, categoria. $tam: mini | media | grande.
+ */
+function foto_producto(array $p, string $tam = 'mini'): string
+{
+    $url = foto_url($p['foto'] ?? null);
+    $px = ['mini' => 44, 'media' => 160, 'grande' => 360][$tam] ?? 44;
+    if ($url !== null) {
+        return '<img class="foto foto-' . e($tam) . '" src="' . e($url) . '" alt="Foto de ' . e($p['nombre']) . '" loading="lazy" decoding="async" width="' . $px . '" height="' . $px . '">';
+    }
+    return '<span class="foto foto-' . e($tam) . ' sin-foto" style="--c:' . color_css($p['cat_color'] ?? null) . '" role="img" aria-label="Sin foto (' . e($p['categoria'] ?? 'producto') . ')">'
+        . icono($p['cat_icono'] ?? 'caja') . '</span>';
+}
+
+/** Nombre del producto con su marca al lado */
+function nombre_producto(array $p): string
+{
+    return '<strong>' . e($p['nombre']) . '</strong>' . (!empty($p['marca']) ? ' <span class="marca">' . e($p['marca']) . '</span>' : '');
+}
+
+/**
+ * Datos de un producto para la ficha y las listas en JS (SB.abrirFicha). $p debe traer los campos de producto
+ * y categoria, cat_icono, cat_color. Incluye el HTML ya armado de la foto (o ilustración) y del chip de categoría.
+ */
+function datos_ficha(array $p): array
+{
+    return [
+        'id_producto' => (int) $p['id_producto'], 'codigo' => $p['codigo'], 'nombre' => $p['nombre'], 'marca' => $p['marca'],
+        'id_categoria' => (int) $p['id_categoria'], 'unidad_medida' => $p['unidad_medida'], 'precio_venta' => $p['precio_venta'],
+        'stock_actual' => $p['stock_actual'], 'stock_minimo' => rtrim(rtrim($p['stock_minimo'], '0'), '.'), 'estado' => $p['estado'],
+        'foto_url' => foto_url($p['foto'] ?? null),
+        'foto_html_grande' => foto_producto($p, 'grande'), 'foto_html' => foto_producto($p, 'media'),
+        'cat_html' => cat_chip(['nombre' => $p['categoria'], 'icono' => $p['cat_icono'], 'color' => $p['cat_color']]),
+    ];
 }
 
 require_once __DIR__ . '/layout.php';

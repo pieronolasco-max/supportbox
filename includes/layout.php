@@ -5,21 +5,25 @@
  *     pagina_inicio($u, 'Productos', 'productos');  ...contenido...  pagina_fin();
  */
 
-/** Menú por rol (references/04). 'fase' = en qué fase se construye; si el archivo aún no existe se muestra deshabilitado. */
+/**
+ * Menú por rol (references/04). 'fase' = en qué fase se construye; si el archivo aún no existe se muestra deshabilitado.
+ * 'admin' => true: solo lo ve el administrador. Pedido para supportBox: el vendedor solo ve Nueva venta, Mi caja,
+ * Mis ventas y Clientes (más «Mi cuenta»: cambiar su clave y la ayuda).
+ */
 function menu_grupos(): array
 {
     return [
         ['grupo' => '', 'items' => [
-            ['id' => 'inicio', 'texto' => 'Inicio', 'archivo' => 'index.php', 'icono' => 'home', 'fase' => 2],
+            ['id' => 'inicio', 'texto' => 'Inicio', 'archivo' => 'index.php', 'icono' => 'home', 'fase' => 2, 'admin' => true],
         ]],
         ['grupo' => 'Ventas', 'items' => [
             ['id' => 'venta_nueva', 'texto' => 'Nueva venta', 'archivo' => 'venta_nueva.php', 'icono' => 'cart', 'fase' => 6, 'atajo' => 'F2'],
-            ['id' => 'ventas', 'texto' => 'Historial', 'archivo' => 'ventas.php', 'icono' => 'receipt', 'fase' => 7],
+            ['id' => 'ventas', 'texto' => 'Historial', 'texto_vendedor' => 'Mis ventas', 'archivo' => 'ventas.php', 'icono' => 'receipt', 'fase' => 7],
             ['id' => 'caja', 'texto' => 'Mi caja', 'archivo' => 'caja_mi.php', 'icono' => 'cash', 'fase' => 5, 'atajo' => 'F4'],
-            ['id' => 'cierres', 'texto' => 'Cierres de caja', 'archivo' => 'cierres.php', 'icono' => 'archive', 'fase' => 5],
+            ['id' => 'cierres', 'texto' => 'Cierres de caja', 'archivo' => 'cierres.php', 'icono' => 'archive', 'fase' => 5, 'admin' => true],
         ]],
         ['grupo' => 'Catálogo', 'items' => [
-            ['id' => 'productos', 'texto' => 'Productos', 'archivo' => 'productos.php', 'icono' => 'box', 'fase' => 3],
+            ['id' => 'productos', 'texto' => 'Productos', 'archivo' => 'productos.php', 'icono' => 'box', 'fase' => 3, 'admin' => true],
             ['id' => 'categorias', 'texto' => 'Categorías', 'archivo' => 'categorias.php', 'icono' => 'tag', 'fase' => 3, 'admin' => true],
         ]],
         ['grupo' => 'Personas', 'items' => [
@@ -56,6 +60,9 @@ function menu_para(array $u): array
     $salida = [];
     foreach (menu_grupos() as $g) {
         $items = array_values(array_filter($g['items'], fn($i) => empty($i['admin']) || $u['rol'] === 'ADMIN'));
+        if ($u['rol'] !== 'ADMIN') {
+            $items = array_map(fn($i) => isset($i['texto_vendedor']) ? ['texto' => $i['texto_vendedor']] + $i : $i, $items);
+        }
         if ($items) {
             $salida[] = ['grupo' => $g['grupo'], 'items' => $items];
         }

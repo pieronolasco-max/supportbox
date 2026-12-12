@@ -6,3 +6,10 @@ prueba_reglas.php
 
 # Credenciales locales de desarrollo
 app/credenciales_locales.txt
+
+# Respaldos locales de la base de datos
+respaldos/
+
+# Fotos subidas de productos (datos del negocio, no código)
+img/productos/*
+!img/productos/.htaccess

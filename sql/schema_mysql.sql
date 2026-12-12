@@ -4,6 +4,8 @@
 -- 01b_caja_reportes.sql). Mismas tablas y reglas, versión simplificada:
 --   * UN solo punto de venta (sin tablas punto_venta ni cierre_dia).
 --   * Sin tablas de auditoría automática (ver references/07-alcance.md).
+--   * supportBox agrega (funcionalidad nueva): producto.marca, producto.foto, categoria.icono y categoria.color
+--     (para una base existente usar sql/migracion_001_marca_fotos.sql).
 -- Ejecutar en phpMyAdmin (pestaña SQL) o:  mysql -u root < schema_mysql.sql
 -- Probado en MariaDB 10.11. Requiere MariaDB >= 10.4 (CHECK y columnas generadas STORED).
 -- =====================================================================
@@ -18,10 +20,13 @@ USE minimarket;
 CREATE TABLE categoria (
   id_categoria  INT UNSIGNED NOT NULL AUTO_INCREMENT,
   nombre        VARCHAR(60)  NOT NULL,
+  icono         VARCHAR(20)  NOT NULL DEFAULT 'caja',   -- supportBox (nuevo): ícono de la categoría
+  color         CHAR(7)      NOT NULL DEFAULT '#0f766e', -- supportBox (nuevo): color de la categoría
   estado        CHAR(1)      NOT NULL DEFAULT 'A',
   PRIMARY KEY (id_categoria),
   UNIQUE KEY uq_categoria_nombre (nombre),
-  CONSTRAINT ck_categoria_estado CHECK (estado IN ('A','I'))
+  CONSTRAINT ck_categoria_estado CHECK (estado IN ('A','I')),
+  CONSTRAINT ck_categoria_color  CHECK (color REGEXP '^#[0-9a-fA-F]{6}$')
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
@@ -33,16 +38,19 @@ CREATE TABLE producto (
   id_producto    INT UNSIGNED  NOT NULL AUTO_INCREMENT,
   codigo         VARCHAR(30)   NOT NULL,
   nombre         VARCHAR(120)  NOT NULL,
+  marca          VARCHAR(60)   NULL,      -- supportBox (nuevo): marca comercial (opcional)
   id_categoria   INT UNSIGNED  NOT NULL,
   unidad_medida  VARCHAR(3)    NOT NULL DEFAULT 'UND',
   precio_venta   DECIMAL(10,2) NOT NULL,
   stock_actual   DECIMAL(12,3) NOT NULL DEFAULT 0,
   stock_minimo   DECIMAL(12,3) NOT NULL DEFAULT 0,
   estado         CHAR(1)       NOT NULL DEFAULT 'A',
+  foto           VARCHAR(80)   NULL,      -- supportBox (nuevo): archivo en img/productos/
   PRIMARY KEY (id_producto),
   UNIQUE KEY uq_producto_codigo (codigo),
   KEY ix_producto_categoria (id_categoria),
   KEY ix_producto_nombre (nombre),
+  KEY ix_producto_marca (marca),
   CONSTRAINT fk_producto_categoria FOREIGN KEY (id_categoria) REFERENCES categoria (id_categoria),
   CONSTRAINT ck_producto_unidad CHECK (unidad_medida IN ('UND','KG')),
   CONSTRAINT ck_producto_precio CHECK (precio_venta > 0),

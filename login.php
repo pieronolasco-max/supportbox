@@ -2,7 +2,7 @@
 require_once __DIR__ . '/includes/funciones.php';
 
 if (usuario_actual() !== null) {
-    redirigir('index.php');
+    redirigir(inicio_de(usuario_actual()));
 }
 
 $error = null;
@@ -17,7 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         abrir_sesion($u);
         flash('ok', '¡Hola, ' . explode(' ', $u['nombre'])[0] . '! Iniciaste sesión como ' . ($u['rol'] === 'ADMIN' ? 'administrador' : 'vendedor') . '.');
         // Vendedor: directo a Nueva venta (como el original); administrador: al inicio
-        redirigir($u['rol'] === 'VENDEDOR' && pagina_disponible('venta_nueva.php') ? 'venta_nueva.php' : 'index.php');
+        redirigir(inicio_de($u));
     } catch (ReglaNegocio $e) {
         $error = $e->getMessage();
         $bloqueada = str_contains($error, 'bloque');

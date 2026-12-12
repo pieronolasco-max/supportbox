@@ -20,8 +20,25 @@
     form.elements.id_categoria.value = '';
     titulo.textContent = datos ? 'Editar categoría' : 'Nueva categoría';
     if (datos) SB.llenar(form, datos);
+    pintarVista();
     SB.abrirModal('modal-categoria');
   }
+
+  // Funcionalidad nueva: vista previa en vivo del ícono y color elegidos
+  const vista = $('#cat-vista');
+  const selIcono = $('.selector-icono', form);
+  function pintarVista() {
+    const ico = $('input[name="icono"]:checked', form) || $('input[name="icono"]', form);
+    const color = ($('input[name="color"]:checked', form) || $('input[name="color"]', form)).value;
+    selIcono.style.setProperty('--c', color);
+    const chip = $('.cat-chip', vista);
+    chip.style.setProperty('--c', color);
+    $('.cat-ico', chip).innerHTML = $('svg', ico.closest('label')).outerHTML;
+    chip.lastChild.textContent = form.elements.nombre.value.trim() || 'Nueva categoría';
+  }
+  form.addEventListener('change', pintarVista);
+  form.elements.nombre.addEventListener('input', pintarVista);
+  document.addEventListener('sb:reabrir', pintarVista);
 
   $$('[data-nueva-categoria]').forEach((b) => b.addEventListener('click', () => abrir(null)));
   $$('[data-editar]').forEach((b) => b.addEventListener('click', () => abrir(JSON.parse(b.dataset.editar))));
