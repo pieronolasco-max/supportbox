@@ -36,7 +36,7 @@ $icoOcultar = icono('eyeoff');
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Iniciar sesión · <?= e(APP_NOMBRE) ?></title>
 <link rel="icon" href="assets/img/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/css/estilos.css?v=3">
+<link rel="stylesheet" href="<?= e(asset('assets/css/estilos.css')) ?>">
 </head>
 <body>
 <div id="barra-carga" aria-hidden="true"></div>
@@ -107,6 +107,6 @@ $icoOcultar = icono('eyeoff');
 </div>
 <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
 <script type="application/json" id="datos-pagina"><?= json_encode(['flashes' => tomar_flashes(), 'atajos' => [], 'atajosNav' => []], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
-<script src="assets/js/app.js?v=2"></script>
+<script src="<?= e(asset('assets/js/app.js')) ?>"></script>
 </body>
 </html>

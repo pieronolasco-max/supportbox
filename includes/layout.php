@@ -37,6 +37,13 @@ function menu_grupos(): array
     ];
 }
 
+/** URL de un archivo estático con su fecha de modificación (el navegador no usa una copia vieja tras un cambio) */
+function asset(string $ruta): string
+{
+    $f = __DIR__ . '/../' . $ruta;
+    return $ruta . (is_file($f) ? '?v=' . filemtime($f) : '');
+}
+
 /** ¿La página ya está construida? (permite mostrar el menú completo desde la Fase 2) */
 function pagina_disponible(string $archivo): bool
 {
@@ -90,7 +97,7 @@ function pagina_inicio(array $u, string $titulo, string $activo, array $opc = []
 <meta name="csrf" content="<?= e(csrf_token()) ?>">
 <title><?= e($titulo) ?> · <?= e(APP_NOMBRE) ?></title>
 <link rel="icon" href="assets/img/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/css/estilos.css?v=3">
+<link rel="stylesheet" href="<?= e(asset('assets/css/estilos.css')) ?>">
 </head>
 <body class="app">
 <a class="saltar" href="#contenido">Saltar al contenido</a>
@@ -172,14 +179,28 @@ function pagina_inicio(array $u, string $titulo, string $activo, array $opc = []
 <?php
 }
 
-/** Cierra el layout: toasts pendientes, datos para el JS y scripts. $scripts = ['assets/js/venta_nueva.js', ...] */
-function pagina_fin(array $scripts = []): void
+/**
+ * Cuando el servidor rechaza un formulario de un modal: en vez de perder lo escrito,
+ * la página se vuelve a mostrar con el modal abierto, los valores y el mensaje.
+ */
+function reabrir_modal(string $idModal, array $valores, string $error): void
 {
-    $datos = [
+    unset($valores['csrf']);
+    $GLOBALS['__reabrir'] = ['modal' => $idModal, 'valores' => $valores, 'error' => $error];
+}
+
+/**
+ * Cierra el layout: toasts pendientes, datos para el JS y scripts.
+ * $scripts = ['assets/js/productos.js', ...]; $extra = datos que la página pasa a su JS (SB.datos.*).
+ */
+function pagina_fin(array $scripts = [], array $extra = []): void
+{
+    $datos = array_merge($extra, [
         'flashes'   => tomar_flashes(),
         'atajos'    => $GLOBALS['__pagina']['atajos'] ?? [],
         'atajosNav' => $GLOBALS['__pagina']['atajosNav'] ?? [],
-    ];
+        'reabrir'   => $GLOBALS['__reabrir'] ?? null,
+    ]);
     ?>
   </main>
   <footer class="pie">
@@ -189,9 +210,9 @@ function pagina_fin(array $scripts = []): void
 </div>
 <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
 <script type="application/json" id="datos-pagina"><?= json_encode($datos, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
-<script src="assets/js/app.js?v=2"></script>
+<script src="<?= e(asset('assets/js/app.js')) ?>"></script>
 <?php foreach ($scripts as $s): ?>
-<script src="<?= e($s) ?>?v=2"></script>
+<script src="<?= e(asset($s)) ?>"></script>
 <?php endforeach; ?>
 </body>
 </html>

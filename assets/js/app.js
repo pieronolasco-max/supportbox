@@ -39,7 +39,7 @@
   /* ---------------- Toasts ---------------- */
   const TITULOS = { ok: 'Listo', error: 'No se pudo completar', aviso: 'Atención', info: 'Información' };
   const ICONO_TIPO = { ok: 'check', error: 'x', aviso: 'alert', info: 'info' };
-  const DURACION = { ok: 4000, info: 5000, aviso: 6500, error: 9000 };
+  const DURACION = { ok: 5000, info: 5000, aviso: 6500, error: 9000 };
 
   SB.toast = function (mensaje, tipo = 'ok', opc = {}) {
     const cont = $('#toasts') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'toasts', className: 'toasts' }));
@@ -346,7 +346,9 @@
     Object.entries(datos.atajosNav || {}).forEach(([t, a]) => globales.push([t, 'Ir a ' + a.texto]));
     if (!(datos.atajosNav || {}).F1) globales.push(['F1', 'Mostrar esta ayuda de atajos']);
     globales.push(['Ctrl+Enter', 'Guardar el formulario en el que estás escribiendo'], ['Esc', 'Cerrar ventanas, avisos y el menú']);
-    const propios = (datos.atajos || []).map((a) => [a.tecla, a.texto]).concat(atajosPagina.filter((a) => a.texto).map((a) => [a.tecla, a.texto]));
+    const vistos = new Set();
+    const propios = (datos.atajos || []).map((a) => [a.tecla, a.texto]).concat(atajosPagina.filter((a) => a.texto).map((a) => [a.tecla, a.texto]))
+      .filter(([t]) => !vistos.has(t) && vistos.add(t));
     const lista = (arr) => '<dl class="lista-atajos">' + arr.map(([t, x]) => '<dt>' + t.split('+').map((p) => '<kbd>' + SB.escapar(p) + '</kbd>').join(' + ') + '</dt><dd>' + SB.escapar(x) + '</dd>').join('') + '</dl>';
     const d = document.createElement('dialog');
     d.className = 'modal';
@@ -394,10 +396,131 @@
     }
   });
 
+  /* ---------------- Tooltips: [data-tip="texto"] (+ data-tip-lado="derecha|abajo|abajo-izq") ---------------- */
+  const globo = document.createElement('div');
+  globo.className = 'tooltip';
+  globo.setAttribute('role', 'tooltip');
+  globo.id = 'tooltip-global';
+  let tipTimer = null;
+  let tipActual = null;
+  function mostrarTip(el) {
+    clearTimeout(tipTimer);
+    tipActual = el;
+    tipTimer = setTimeout(() => {
+      if (!el.isConnected || tipActual !== el) return;
+      if (!globo.isConnected) document.body.appendChild(globo);
+      // Dentro de un modal abierto el globo debe vivir en el modal (capa superior)
+      const capa = el.closest('dialog[open]') || document.body;
+      if (globo.parentNode !== capa) capa.appendChild(globo);
+      globo.textContent = el.dataset.tip;
+      globo.classList.add('visible');
+      const r = el.getBoundingClientRect();
+      const g = globo.getBoundingClientRect();
+      const lado = el.dataset.tipLado || 'arriba';
+      let x, y;
+      if (lado === 'derecha') { x = r.right + 10; y = r.top + r.height / 2 - g.height / 2; }
+      else if (lado === 'abajo' || lado === 'abajo-izq') { y = r.bottom + 8; x = lado === 'abajo' ? r.left + r.width / 2 - g.width / 2 : r.right - g.width; }
+      else { y = r.top - g.height - 8; x = r.left + r.width / 2 - g.width / 2; if (y < 4) y = r.bottom + 8; }
+      x = Math.max(6, Math.min(x, window.innerWidth - g.width - 6));
+      y = Math.max(6, Math.min(y, window.innerHeight - g.height - 6));
+      globo.style.left = x + 'px';
+      globo.style.top = y + 'px';
+    }, 280);
+  }
+  function ocultarTip() { clearTimeout(tipTimer); tipActual = null; globo.classList.remove('visible'); }
+  document.addEventListener('mouseover', (ev) => { const el = ev.target.closest('[data-tip]'); if (el && el !== tipActual) mostrarTip(el); else if (!el && tipActual) ocultarTip(); });
+  document.addEventListener('focusin', (ev) => { const el = ev.target.closest('[data-tip]'); if (el) mostrarTip(el); });
+  document.addEventListener('focusout', ocultarTip);
+  window.addEventListener('scroll', ocultarTip, true);
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') ocultarTip(); });
+  document.addEventListener('click', ocultarTip);
+
+  /* ---------------- Formularios en modales ---------------- */
+  /** Quita marcas de validación y mensajes de error de un formulario */
+  SB.limpiarForm = function (form) {
+    form.reset();
+    $$('.campo', form).forEach((c) => c.classList.remove('invalido', 'valido'));
+    $$('[data-tocado]', form).forEach((el) => delete el.dataset.tocado);
+    $$('[aria-invalid]', form).forEach((el) => el.removeAttribute('aria-invalid'));
+    const err = $('.modal-error', form);
+    if (err) err.hidden = true;
+    form.dataset.enviando = '';
+    $$('.btn.cargando', form).forEach((b) => SB.cargando(b, false));
+    $$('[data-contador]', form).forEach((el) => el.dispatchEvent(new Event('input')));
+  };
+  /** Pone valores en los campos por su name: SB.llenar(form, {nombre: 'x', estado: 'A'}) */
+  SB.llenar = function (form, valores) {
+    Object.entries(valores || {}).forEach(([k, v]) => {
+      const els = $$('[name="' + k + '"]', form);
+      els.forEach((el) => {
+        if (el.type === 'radio' || el.type === 'checkbox') el.checked = String(el.value) === String(v);
+        else el.value = v ?? '';
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+        if (el.tagName === 'TEXTAREA' || el.type !== 'radio') el.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    });
+  };
+  /** Muestra un error del servidor dentro del modal (sin perder lo escrito) */
+  SB.errorEnModal = function (form, mensaje) {
+    let err = $('.modal-error', form);
+    if (!err) return SB.toast(mensaje, 'error');
+    err.innerHTML = SB.icono('alert') + '<div>' + SB.escapar(mensaje) + '</div>';
+    err.hidden = false;
+  };
+
+  /* ---------------- Filtro en vivo de tablas ---------------- */
+  /**
+   * SB.filtrarTabla({filas: '#tabla tbody tr', input: '#buscar', contador: '#n', vacio: '#sin-resultados', extra: (tr) => bool})
+   * Cada fila debe tener data-texto con lo que se puede buscar. Devuelve la función que re-filtra.
+   */
+  SB.filtrarTabla = function (o) {
+    const filas = $$(o.filas);
+    const input = $(o.input);
+    const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const aplicar = () => {
+      const q = norm(input ? input.value.trim() : '');
+      const partes = q.split(/\s+/).filter(Boolean);
+      let n = 0;
+      filas.forEach((tr) => {
+        const txt = norm(tr.dataset.texto || tr.textContent);
+        const ok = partes.every((p) => txt.includes(p)) && (!o.extra || o.extra(tr));
+        tr.hidden = !ok;
+        if (ok) n++;
+      });
+      if (o.contador) { const c = $(o.contador); if (c) c.textContent = n === filas.length ? n + ' en total' : n + ' de ' + filas.length; }
+      if (o.vacio) { const v = $(o.vacio); if (v) v.hidden = n > 0 || filas.length === 0; }
+      if (o.tabla) { const t = $(o.tabla); if (t) t.hidden = n === 0 && filas.length > 0; }
+      return n;
+    };
+    if (input) input.addEventListener('input', SB.debounce(aplicar, 120));
+    aplicar();
+    return aplicar;
+  };
+
+  /** Copia el texto de cada <th> a data-label de sus celdas (para la vista de tarjetas en móvil) */
+  SB.etiquetarTablas = function (ctx = document) {
+    $$('table.apilable', ctx).forEach((t) => {
+      const titulos = $$('thead th', t).map((th) => th.textContent.replace('?', '').trim());
+      $$('tbody tr', t).forEach((tr) => Array.from(tr.children).forEach((td, i) => { if (!td.dataset.label) td.dataset.label = titulos[i] || ''; }));
+    });
+  };
+
   /* ---------------- Arranque ---------------- */
   function iniciar() {
     (datos.flashes || []).forEach((f) => SB.toast(f.mensaje, f.tipo));
+    // Si el servidor rechazó un formulario de un modal: reabrirlo con lo escrito y el mensaje de error
+    if (datos.reabrir && datos.reabrir.modal) {
+      const d = document.getElementById(datos.reabrir.modal);
+      if (d) {
+        const f = $('form', d);
+        document.dispatchEvent(new CustomEvent('sb:reabrir', { detail: datos.reabrir }));
+        SB.llenar(f, datos.reabrir.valores);
+        SB.abrirModal(datos.reabrir.modal);
+        SB.errorEnModal(f, datos.reabrir.error);
+      }
+    }
     $$('[data-contador]').forEach((el) => { if (!el.closest('dialog')) prepararContador(el); });
+    SB.etiquetarTablas();
     $$('form[data-validar]').forEach((f) => f.setAttribute('novalidate', ''));
     const auto = $('[data-autofoco]');
     if (auto) auto.focus();

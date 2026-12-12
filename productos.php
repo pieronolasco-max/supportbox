@@ -1,0 +1,280 @@
+<?php
+/**
+ * Productos. Todos los empleados ven el catálogo y su stock; solo ADMIN crea, edita,
+ * ingresa stock y activa/desactiva (además, cada función de negocio vuelve a validar el rol).
+ */
+require_once __DIR__ . '/includes/funciones.php';
+require_once __DIR__ . '/app/catalogo.php';
+require_once __DIR__ . '/app/stock.php';
+
+$u = requerir_login();
+$pdo = db();
+$esAdmin = $u['rol'] === 'ADMIN';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    validar_post();
+    if (!$esAdmin) {
+        flash('error', 'Solo el administrador puede modificar productos.');
+        redirigir('productos.php');
+    }
+    $accion = $_POST['accion'] ?? '';
+    $id = ($_POST['id_producto'] ?? '') === '' ? null : (int) $_POST['id_producto'];
+
+    if ($accion === 'guardar') {
+        $nuevoId = null;
+        $error = intentar(function () use ($pdo, $u, $id, &$nuevoId) {
+            $nuevoId = guardar_producto($pdo, $u['id_empleado'], $id, $_POST);
+        });
+        if ($error === null) {
+            if ($id === null) {
+                flash('ok', 'Producto creado con stock 0. Ahora ingresa su stock inicial.');
+                redirigir('productos.php?ingresar=' . $nuevoId);
+            }
+            flash('ok', 'Producto actualizado.');
+            redirigir('productos.php');
+        }
+        reabrir_modal('modal-producto', $_POST, $error);
+    } elseif ($accion === 'ingreso') {
+        $error = intentar(fn() => registrar_ingreso($pdo, $u['id_empleado'], (int) $id, (string) ($_POST['cantidad'] ?? ''), (string) ($_POST['observacion'] ?? '')));
+        if ($error === null) {
+            $p = fila($pdo, 'SELECT nombre, unidad_medida, stock_actual FROM producto WHERE id_producto = ?', [$id]);
+            flash('ok', 'Ingresaron ' . cantidad_fmt(cantidad_texto($_POST['cantidad']), $p['unidad_medida']) . ' ' . $p['unidad_medida']
+                . ' de «' . $p['nombre'] . '». Stock actual: ' . cantidad_fmt($p['stock_actual'], $p['unidad_medida']) . ' ' . $p['unidad_medida'] . '.');
+            redirigir('productos.php');
+        }
+        reabrir_modal('modal-ingreso', $_POST, $error);
+    } elseif ($accion === 'estado') {
+        $estado = ($_POST['estado'] ?? '') === 'A' ? 'A' : 'I';
+        $error = intentar(fn() => cambiar_estado_producto($pdo, $u['id_empleado'], (int) $id, $estado));
+        flash($error === null ? 'ok' : 'error', $error ?? ($estado === 'A' ? 'Producto activado.' : 'Producto desactivado: ya no aparecerá en Nueva venta.'));
+        redirigir('productos.php');
+    }
+}
+
+$productos = $pdo->query("SELECT p.*, c.nombre AS categoria, c.estado AS estado_cat
+                            FROM producto p JOIN categoria c ON c.id_categoria = p.id_categoria
+                           ORDER BY p.estado, p.nombre")->fetchAll();
+$categorias = $pdo->query('SELECT id_categoria, nombre, estado FROM categoria ORDER BY nombre')->fetchAll();
+
+$cuenta = ['activos' => 0, 'bajo' => 0, 'agotado' => 0, 'inactivos' => 0];
+$paraJs = [];
+foreach ($productos as &$p) {
+    $p['nivel'] = milesimas($p['stock_actual']) === 0 ? 'agotado' : (milesimas($p['stock_actual']) <= milesimas($p['stock_minimo']) ? 'bajo' : 'ok');
+    if ($p['estado'] === 'A') {
+        $cuenta['activos']++;
+        if ($p['nivel'] !== 'ok') {
+            $cuenta['bajo']++;
+        }
+        if ($p['nivel'] === 'agotado') {
+            $cuenta['agotado']++;
+        }
+    } else {
+        $cuenta['inactivos']++;
+    }
+    $paraJs[(int) $p['id_producto']] = [
+        'id_producto' => (int) $p['id_producto'], 'codigo' => $p['codigo'], 'nombre' => $p['nombre'],
+        'id_categoria' => (int) $p['id_categoria'], 'unidad_medida' => $p['unidad_medida'],
+        'precio_venta' => $p['precio_venta'], 'stock_minimo' => rtrim(rtrim($p['stock_minimo'], '0'), '.'),
+        'stock_actual' => $p['stock_actual'], 'estado' => $p['estado'],
+    ];
+}
+unset($p);
+
+$acciones = $esAdmin ? '<button type="button" class="btn" data-nuevo-producto>' . icono('plus') . ' Nuevo producto <kbd class="kbd-btn">N</kbd></button>' : '';
+pagina_inicio($u, 'Productos', 'productos', [
+    'subtitulo' => $esAdmin ? 'Catálogo, precios (con IGV) y stock.' : 'Consulta precios y stock disponible.',
+    'acciones'  => $acciones,
+    'atajos'    => $esAdmin ? [['tecla' => 'N', 'texto' => 'Nuevo producto']] : [],
+]);
+
+function chip_stock(array $p): string
+{
+    $txt = cantidad_fmt($p['stock_actual'], $p['unidad_medida']) . ' ' . $p['unidad_medida'];
+    $tip = 'Mínimo: ' . cantidad_fmt($p['stock_minimo'], $p['unidad_medida']) . ' ' . $p['unidad_medida'];
+    return match ($p['nivel']) {
+        'agotado' => '<span data-tip="' . e($tip) . '">' . chip('Agotado', 'error', 'alert') . '</span>',
+        'bajo'    => '<span data-tip="Stock bajo. ' . e($tip) . '">' . chip($txt, 'aviso', 'alert') . '</span>',
+        default   => '<span data-tip="' . e($tip) . '">' . chip($txt, 'ok') . '</span>',
+    };
+}
+?>
+<section class="tarjeta">
+  <div class="filtros-rapidos" role="group" aria-label="Filtros rápidos">
+    <button type="button" class="filtro activo" data-filtro="activos" aria-pressed="true"><?= icono('box') ?> Activos <span><?= $cuenta['activos'] ?></span></button>
+    <button type="button" class="filtro" data-filtro="bajo" aria-pressed="false"><?= icono('alert') ?> Stock bajo <span><?= $cuenta['bajo'] ?></span></button>
+    <button type="button" class="filtro" data-filtro="agotado" aria-pressed="false"><?= icono('ban') ?> Agotados <span><?= $cuenta['agotado'] ?></span></button>
+    <button type="button" class="filtro" data-filtro="inactivos" aria-pressed="false"><?= icono('archive') ?> Inactivos <span><?= $cuenta['inactivos'] ?></span></button>
+    <button type="button" class="filtro" data-filtro="todos" aria-pressed="false">Todos <span><?= count($productos) ?></span></button>
+  </div>
+  <div class="barra-filtros">
+    <div class="control buscador">
+      <?= icono('search') ?>
+      <input type="search" id="buscar" placeholder="Buscar por código o nombre…" aria-label="Buscar producto" data-buscar autocomplete="off">
+    </div>
+    <select id="filtro-categoria" aria-label="Filtrar por categoría">
+      <option value="">Todas las categorías</option>
+      <?php foreach ($categorias as $c): ?><option value="<?= (int) $c['id_categoria'] ?>"><?= e($c['nombre']) ?></option><?php endforeach; ?>
+    </select>
+    <span class="muted" id="contador" aria-live="polite"></span>
+  </div>
+
+  <?php if (!$productos): ?>
+    <?= estado_vacio('box', 'Todavía no hay productos', $esAdmin ? 'Crea el primero. Nacerá con stock 0 y luego le ingresas stock.' : 'El administrador aún no registró productos.',
+        $esAdmin ? '<button type="button" class="btn" data-nuevo-producto>' . icono('plus') . ' Crear producto</button>' : '') ?>
+  <?php else: ?>
+    <div class="tabla-wrap" id="tabla-wrap">
+      <table class="tabla apilable" id="tabla">
+        <thead><tr>
+          <th>Código</th><th>Producto</th><th>Categoría</th>
+          <th class="num">Precio <?= ayuda_tip('Precio de venta con IGV (18 %) incluido') ?></th>
+          <th class="num">Stock</th><th>Estado</th><?php if ($esAdmin): ?><th class="acciones">Acciones</th><?php endif; ?>
+        </tr></thead>
+        <tbody>
+        <?php foreach ($productos as $p): $activo = $p['estado'] === 'A'; $id = (int) $p['id_producto']; ?>
+          <tr class="<?= $activo ? '' : 'inactivo' ?>" data-id="<?= $id ?>" data-texto="<?= e($p['codigo'] . ' ' . $p['nombre'] . ' ' . $p['categoria']) ?>"
+              data-cat="<?= (int) $p['id_categoria'] ?>" data-estado="<?= e($p['estado']) ?>" data-nivel="<?= e($p['nivel']) ?>">
+            <td class="mono"><?= e($p['codigo']) ?></td>
+            <td class="col-nombre"><strong><?= e($p['nombre']) ?></strong><small class="muted bloque"><?= $p['unidad_medida'] === 'KG' ? 'Se vende por kg' : 'Se vende por unidad' ?></small></td>
+            <td><?= e($p['categoria']) ?><?= $p['estado_cat'] === 'I' ? ' ' . chip('inactiva', 'neutro') : '' ?></td>
+            <td class="num"><?= e(soles($p['precio_venta'])) ?></td>
+            <td class="num"><?= chip_stock($p) ?></td>
+            <td><?= $activo ? chip('Activo', 'ok', 'check') : chip('Inactivo', 'neutro', 'ban') ?></td>
+            <?php if ($esAdmin): ?>
+            <td class="acciones">
+              <button type="button" class="btn-icono" data-editar="<?= $id ?>" aria-label="Editar <?= e($p['nombre']) ?>" data-tip="Editar datos y precio" data-tip-lado="abajo-izq"><?= icono('edit') ?></button>
+              <?php if ($activo): ?>
+                <button type="button" class="btn-icono" data-ingresar="<?= $id ?>" aria-label="Ingresar stock de <?= e($p['nombre']) ?>" data-tip="Ingresar stock" data-tip-lado="abajo-izq"><?= icono('plus') ?></button>
+              <?php else: ?>
+                <span class="btn-icono" aria-disabled="true" style="opacity:.35" data-tip="Activa el producto para ingresar stock" data-tip-lado="abajo-izq"><?= icono('plus') ?></span>
+              <?php endif; ?>
+              <button type="button" class="btn-icono" data-kardex="<?= $id ?>" aria-label="Movimientos de <?= e($p['nombre']) ?>" data-tip="Ver movimientos (kárdex)" data-tip-lado="abajo-izq"><?= icono('clock') ?></button>
+              <form method="post" class="en-linea"
+                    data-confirm="<?= $activo ? '«' . e($p['nombre']) . '» dejará de aparecer en Nueva venta. Su historial se conserva y puedes reactivarlo cuando quieras.' : '«' . e($p['nombre']) . '» volverá a estar disponible para vender.' ?>"
+                    data-confirm-titulo="<?= $activo ? '¿Desactivar producto?' : '¿Activar producto?' ?>"
+                    data-confirm-ok="<?= $activo ? 'Sí, desactivar' : 'Sí, activar' ?>" data-confirm-tipo="<?= $activo ? 'peligro' : 'normal' ?>">
+                <?= csrf_campo() ?>
+                <input type="hidden" name="accion" value="estado"><input type="hidden" name="id_producto" value="<?= $id ?>">
+                <input type="hidden" name="estado" value="<?= $activo ? 'I' : 'A' ?>">
+                <button type="submit" class="btn-icono" aria-label="<?= $activo ? 'Desactivar' : 'Activar' ?> <?= e($p['nombre']) ?>" data-tip="<?= $activo ? 'Desactivar' : 'Activar' ?>" data-tip-lado="abajo-izq"><?= icono('power') ?></button>
+              </form>
+            </td>
+            <?php endif; ?>
+          </tr>
+        <?php endforeach; ?>
+        </tbody>
+      </table>
+    </div>
+    <div id="sin-resultados" hidden>
+      <?= estado_vacio('search', 'Ningún producto coincide', 'Prueba con otra palabra, otra categoría o el filtro «Todos».',
+          '<button type="button" class="btn btn-sec" data-limpiar-filtros>Quitar filtros</button>') ?>
+    </div>
+  <?php endif; ?>
+</section>
+
+<?php if ($esAdmin): ?>
+<!-- Crear / editar producto -->
+<dialog class="modal ancho" id="modal-producto" aria-labelledby="mp-titulo">
+  <form method="post" data-validar>
+    <?= csrf_campo() ?>
+    <input type="hidden" name="accion" value="guardar">
+    <input type="hidden" name="id_producto" value="">
+    <div class="modal-cab"><span class="modal-ico t-acento"><?= icono('box') ?></span><h2 id="mp-titulo">Nuevo producto</h2>
+      <button type="button" class="btn-icono" data-cerrar-modal aria-label="Cerrar"><?= icono('x') ?></button></div>
+    <div class="modal-cuerpo">
+      <div class="alerta alerta-error modal-error" role="alert" hidden></div>
+      <div class="form-rejilla">
+        <div class="campo">
+          <label for="p-codigo">Código <span class="req" aria-hidden="true">*</span> <?= ayuda_tip('Puedes escanearlo con el lector de código de barras. Sin espacios.') ?></label>
+          <div class="control"><input type="text" id="p-codigo" name="codigo" required maxlength="30" pattern="[A-Za-z0-9._\-]{1,30}" autocomplete="off"
+                 data-msg-patron="Sin espacios: solo letras, números, punto o guion." data-msg-requerido="Escribe o escanea el código." data-validador="codigoUnico"></div>
+          <small class="ayuda">Ejemplo: P011 o 7750182000123</small>
+        </div>
+        <div class="campo">
+          <label for="p-categoria">Categoría <span class="req" aria-hidden="true">*</span></label>
+          <select id="p-categoria" name="id_categoria" required data-msg-requerido="Elige una categoría.">
+            <option value="">Elige…</option>
+            <?php foreach ($categorias as $c): ?>
+              <option value="<?= (int) $c['id_categoria'] ?>" <?= $c['estado'] === 'I' ? 'disabled data-inactiva' : '' ?>><?= e($c['nombre']) ?><?= $c['estado'] === 'I' ? ' (inactiva)' : '' ?></option>
+            <?php endforeach; ?>
+          </select>
+          <?php if (pagina_disponible('categorias.php')): ?><small class="ayuda">¿No está? <a href="categorias.php">Crear categoría</a></small><?php endif; ?>
+        </div>
+        <div class="campo completo">
+          <label for="p-nombre">Nombre <span class="req" aria-hidden="true">*</span></label>
+          <div class="control"><input type="text" id="p-nombre" name="nombre" required minlength="2" maxlength="120" data-contador autocomplete="off"
+                 data-msg-requerido="Escribe el nombre del producto."></div>
+          <small class="ayuda">Como aparecerá en la boleta. Ejemplo: Aceite vegetal 1 L</small>
+        </div>
+        <fieldset class="campo completo segmentado-campo">
+          <legend class="etiqueta">Unidad de medida <span class="req" aria-hidden="true">*</span></legend>
+          <div class="segmentado">
+            <label><input type="radio" name="unidad_medida" value="UND" checked><span><strong>UND · por unidad</strong><small>Se vende en cantidades enteras (1, 2, 3…)</small></span></label>
+            <label><input type="radio" name="unidad_medida" value="KG"><span><strong>KG · por peso</strong><small>Admite decimales (0.250 kg, 1.5 kg…)</small></span></label>
+          </div>
+          <small class="ayuda" id="aviso-unidad"></small>
+        </fieldset>
+        <div class="campo">
+          <label for="p-precio">Precio de venta <span class="req" aria-hidden="true">*</span> <?= ayuda_tip('El precio ya incluye el IGV de 18 %. El sistema separa la base y el IGV al vender.') ?></label>
+          <div class="control prefijo"><span>S/</span><input type="number" id="p-precio" name="precio_venta" required min="0.01" max="99999999.99" step="0.01" inputmode="decimal"
+                 data-msg-min="El precio debe ser mayor a 0." data-msg-requerido="Escribe el precio." data-msg-step="Usa como máximo 2 decimales (céntimos)."></div>
+          <small class="ayuda" id="desglose-igv">Incluye IGV 18 %.</small>
+        </div>
+        <div class="campo">
+          <label for="p-minimo">Stock mínimo <?= ayuda_tip('Cuando el stock llegue a este número o menos, el producto se marca como «stock bajo».') ?></label>
+          <div class="control"><input type="number" id="p-minimo" name="stock_minimo" min="0" step="1" value="0" inputmode="decimal"></div>
+          <small class="ayuda" id="unidad-minimo">En unidades.</small>
+        </div>
+        <div class="completo alerta alerta-info" id="nota-stock" style="margin:0"><?= icono('info') ?><div>El producto se crea con <strong>stock 0</strong>. Después de guardarlo podrás ingresar su stock inicial.</div></div>
+      </div>
+    </div>
+    <div class="modal-pie">
+      <span class="izq"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> guardar</span>
+      <button type="button" class="btn btn-sec" data-cerrar-modal>Cancelar</button>
+      <button type="submit" class="btn"><?= icono('check') ?> Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Ingreso de stock -->
+<dialog class="modal" id="modal-ingreso" aria-labelledby="mi-titulo">
+  <form method="post" data-validar>
+    <?= csrf_campo() ?>
+    <input type="hidden" name="accion" value="ingreso">
+    <input type="hidden" name="id_producto" value="">
+    <div class="modal-cab"><span class="modal-ico t-ok"><?= icono('plus') ?></span><h2 id="mi-titulo">Ingresar stock</h2>
+      <button type="button" class="btn-icono" data-cerrar-modal aria-label="Cerrar"><?= icono('x') ?></button></div>
+    <div class="modal-cuerpo">
+      <div class="alerta alerta-error modal-error" role="alert" hidden></div>
+      <div class="resumen-producto">
+        <strong id="mi-nombre"></strong>
+        <span class="muted" id="mi-actual"></span>
+      </div>
+      <div class="campo">
+        <label for="mi-cantidad">Cantidad que ingresa <span class="req" aria-hidden="true">*</span></label>
+        <div class="control sufijo"><input type="number" id="mi-cantidad" name="cantidad" required min="1" step="1" inputmode="decimal"
+               data-msg-requerido="Escribe cuánto ingresa." data-msg-min="La cantidad debe ser mayor a 0."><span id="mi-unidad">UND</span></div>
+        <small class="ayuda" id="mi-resultado">El stock solo sube por aquí y baja con las ventas.</small>
+      </div>
+      <div class="campo">
+        <label for="mi-obs">Observación</label>
+        <textarea id="mi-obs" name="observacion" maxlength="200" data-contador placeholder="Ejemplo: Compra a proveedor, factura F001-123"></textarea>
+      </div>
+    </div>
+    <div class="modal-pie">
+      <span class="izq"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> registrar</span>
+      <button type="button" class="btn btn-sec" data-cerrar-modal>Cancelar</button>
+      <button type="submit" class="btn"><?= icono('check') ?> Registrar ingreso</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Kárdex (movimientos) -->
+<dialog class="modal ancho" id="modal-kardex" aria-labelledby="mk-titulo">
+  <div class="modal-cab"><span class="modal-ico t-info"><?= icono('clock') ?></span><h2 id="mk-titulo">Movimientos de stock</h2>
+    <button type="button" class="btn-icono" data-cerrar-modal aria-label="Cerrar"><?= icono('x') ?></button></div>
+  <div class="modal-cuerpo" id="mk-cuerpo"></div>
+  <div class="modal-pie"><span class="izq">Últimos 100 movimientos, más recientes primero</span><button type="button" class="btn btn-sec" data-cerrar-modal>Cerrar</button></div>
+</dialog>
+<?php endif; ?>
+
+<?php pagina_fin(['assets/js/productos.js'], ['productos' => $paraJs, 'esAdmin' => $esAdmin, 'ingresar' => (int) ($_GET['ingresar'] ?? 0), 'filtroInicial' => ($_GET['stock'] ?? '') === 'bajo' ? 'bajo' : 'activos']); ?>

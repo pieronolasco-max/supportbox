@@ -85,7 +85,7 @@ pagina_inicio($u, $saludo . ', ' . explode(' ', $u['nombre'])[0], 'inicio', [
     <?php if (!$ultimas): ?>
       <?= estado_vacio('inbox', 'Aún no hay ventas hoy', 'Cuando registres una venta aparecerá aquí con su comprobante y total.') ?>
     <?php else: ?>
-      <div class="tabla-wrap"><table class="tabla">
+      <div class="tabla-wrap"><table class="tabla apilable">
         <thead><tr><th>Comprobante</th><th>Cliente</th><th>Hora</th><th class="num">Total</th></tr></thead>
         <tbody>
         <?php foreach ($ultimas as $v): ?>
@@ -110,7 +110,7 @@ pagina_inicio($u, $saludo . ', ' . explode(' ', $u['nombre'])[0], 'inicio', [
     <?php if (!$stockBajo): ?>
       <?= estado_vacio('check', 'Todo el stock está en orden', 'Ningún producto activo está en su stock mínimo o por debajo.') ?>
     <?php else: ?>
-      <div class="tabla-wrap"><table class="tabla">
+      <div class="tabla-wrap"><table class="tabla apilable">
         <thead><tr><th>Producto</th><th class="num">Stock</th><th class="num">Mínimo</th></tr></thead>
         <tbody>
         <?php foreach ($stockBajo as $p): ?>
