@@ -17,7 +17,7 @@ Hecho con **PHP + MySQL/MariaDB + HTML, CSS y JavaScript sin frameworks**, para 
 | **Historial / Mis ventas** | Filtros por fecha, medio de pago y cajero; búsqueda; detalle y reimpresión del ticket. El vendedor solo ve sus ventas. | Todos |
 | **Anulación** | Con motivo obligatorio; devuelve el stock y deja de contar en caja y reportes. | Admin |
 | **Clientes** | DNI, RUC o carné de extranjería, con validación en vivo y aviso de duplicados. | Todos |
-| **Productos y categorías** | Código, marca, foto (JPG/PNG/WEBP, se reduce sola), unidad, precio con IGV, stock mínimo, ingreso de stock y kardex. Ícono y color por categoría. | Admin |
+| **Productos y categorías** | Código, marca, foto desde la cámara, la galería o arrastrándola (se endereza y reduce en el navegador antes de subir, con barra de progreso y reintento), unidad, precio con IGV, stock mínimo, ingreso de stock y kardex. Ícono y color por categoría. | Admin |
 | **Empleados y accesos** | Roles Admin/Vendedor, bloqueo tras 5 intentos (15 min), desbloquear, restablecer clave, registro de accesos. | Admin |
 | **Cierres de caja** | Historial de turnos con totales, diferencias y detalle. | Admin |
 | **Reportes** | Ventas por día, por medio de pago, por vendedor, productos más vendidos y stock bajo, con filtro de fechas e impresión A4. | Admin |
@@ -36,7 +36,7 @@ Hecho con **PHP + MySQL/MariaDB + HTML, CSS y JavaScript sin frameworks**, para 
 
 ## Requisitos
 
-- **PHP 8.3 o superior** (probado en 8.5) con `pdo_mysql`, `mbstring` y `fileinfo`. **`gd`** es opcional: sirve para reducir las fotos (sin GD se guardan tal cual, hasta 5 MB).
+- **PHP 8.3 o superior** (probado en 8.5) con `pdo_mysql`, `mbstring` y `fileinfo`. **`gd`** es opcional: el navegador ya reduce las fotos a 600 px; con GD el servidor además las recomprime.
 - **MariaDB 10.4+** o **MySQL 8.0.16+** (se usan restricciones `CHECK`). Probado en MariaDB 10.11.
 - **Apache** con `.htaccess` habilitado (XAMPP e InfinityFree lo traen).
 
@@ -71,7 +71,7 @@ Hecho con **PHP + MySQL/MariaDB + HTML, CSS y JavaScript sin frameworks**, para 
    ```powershell
    C:\xampp\mysql\bin\mysql.exe -u root --default-character-set=utf8mb4 -e "source sql/datos_demo.sql"
    ```
-7. **(Opcional) Activa GD** para que las fotos se reduzcan solas: en `C:\xampp\php\php.ini` cambia `;extension=gd` por `extension=gd` y reinicia Apache.
+7. **(Opcional) Activa GD** para que el servidor también recomprima las fotos: en `C:\xampp\php\php.ini` cambia `;extension=gd` por `extension=gd` y reinicia Apache.
 8. Abre **http://localhost/supportbox** e inicia sesión con tu administrador. Los vendedores se crean en **Empleados**.
 
 ### ¿Ya tenías una base anterior a las fotos y marcas?
@@ -106,7 +106,7 @@ Cada página sigue el mismo patrón: valida la sesión y el rol, procesa el `POS
 - Contraseñas con `password_hash`; mensaje genérico en el login; bloqueo por intentos; regeneración de sesión.
 - Token **CSRF** en todos los formularios y APIs; cookies `HttpOnly` y `SameSite=Lax` (y `Secure` con HTTPS).
 - Consultas preparadas (PDO); todo el texto se escapa al mostrarse.
-- Fotos validadas por su tipo real (no por la extensión); en `img/productos/` solo se sirven imágenes.
+- Fotos validadas en el servidor por su tipo real y tamaño (aunque el navegador ya las procese), guardadas con permisos 0644; en `img/productos/` se bloquea cualquier script.
 - `.htaccess` bloquea `app/`, `includes/`, `sql/`, `respaldos/` y los archivos `.sql`, `.md`, `.txt` y ocultos.
 - Los fallos técnicos se registran en el log de PHP y el usuario ve un mensaje claro, sin rutas ni datos internos (por ejemplo, si la base de datos no responde).
 

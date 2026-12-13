@@ -97,7 +97,7 @@ Asegúrate de que también se suban los archivos que empiezan con punto (`.htacc
 1. Abre `https://tu-sitio/` → debe aparecer el login con la mascota.
 2. Entra con tu administrador → **Empleados** → crea un vendedor.
 3. **Mi caja** → abrir → **Nueva venta** → cobra una venta de prueba → imprime el ticket → **Historial** → anúlala → cierra la caja.
-4. **Productos** → sube una foto. Si sale el aviso de que la foto no se redujo, el hosting no tiene GD (la foto igual se guarda, hasta 5 MB).
+4. **Productos** → sube una foto desde la PC y otra desde el celular con «Tomar foto». Abre su dirección (`/img/productos/CODIGO.webp`): debe verse, no dar 403.
 5. Comprueba que estas direcciones respondan **403 o 404**, y no muestren contenido:
    `/app/config.php`, `/sql/schema_mysql.sql`, `/includes/layout.php`, `/README.md`.
 
@@ -113,7 +113,9 @@ Asegúrate de que también se suban los archivos que empiezan con punto (`.htacc
 | Error *#1044 Access denied … CREATE DATABASE* | Importaste `sql/schema_mysql.sql`. Usa `sql/infinityfree/01_esquema.sql`. |
 | Los botones de la venta dicen *«La página caducó»* | La sesión expiró o el hosting pidió una verificación de navegador. Recarga con F5 (la venta en curso se recupera). |
 | Las horas salen desfasadas | supportBox fija la hora de Lima (UTC−5) en PHP y en cada conexión MySQL; revisa `MYSQL_TZ` en `config.php`. |
-| La foto pesa mucho o no se reduce | El servidor no tiene GD. Sube fotos de menos de 1 MB o redúcelas antes. |
+| La foto se guarda pero no se ve (403) | Sube la versión actual de `app/fotos.php` (deja cada foto con permisos 0644). Para las fotos ya subidas: File Manager → clic derecho → *Permissions* → 644. |
+| Error 500 al abrir una foto | `img/productos/.htaccess` es antiguo: súbelo de nuevo (solo debe tener el bloque `FilesMatch`). |
+| La foto no sube con datos móviles | Pulsa *Reintentar*: la foto sigue elegida. Ya viaja reducida (unos 20–150 KB). |
 | Página en blanco o error 500 | Revisa que `app/config.php` exista y tenga la sintaxis correcta (un `;` al final de cada línea). |
 
 ## Mantenimiento

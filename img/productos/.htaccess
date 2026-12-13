@@ -1,6 +1,5 @@
-# Solo se sirven imágenes; cualquier otro archivo (por ejemplo un .php subido a la fuerza) queda bloqueado.
-Require all denied
-<FilesMatch "\.(webp|jpe?g|png)$">
-    Require all granted
+# Aquí solo hay fotos de productos: se bloquea cualquier script que alguien lograra subir.
+# Sin Options ni otras directivas: InfinityFree no las permite en subcarpetas (daban error 500).
+<FilesMatch "\.(php[0-9]?|phtml|phar|phps|pht|inc|cgi|pl|py|sh|asp|aspx|jsp|shtml)$">
+    Require all denied
 </FilesMatch>
-Options -Indexes -ExecCGI

@@ -5,7 +5,10 @@
  *    no por la extensión ni por lo que diga el navegador.
  *  - Con la extensión GD: se reduce a 600 px por lado como máximo y se guarda comprimida en WEBP
  *    (o JPG si GD no trae WEBP), buscando quedar por debajo de ~150 KB. Se corrige la rotación EXIF de las fotos de celular.
- *  - Sin GD: se guarda la original tal cual y se devuelve un aviso.
+ *  - El navegador (productos.js) ya la reduce a 600 px y la convierte a WEBP/JPG antes de enviarla; aquí se
+ *    vuelve a validar todo igual, porque lo que llega del navegador no es de fiar.
+ *  - Sin GD: se guarda tal cual (ya reducida por el navegador) y solo se avisa si llegó grande.
+ *  - Cada foto guardada queda con permisos 0644 (en InfinityFree, sin eso, respondían 403).
  *  - Se guarda en img/productos/ con el CÓDIGO del producto como nombre (P003.webp); el nombre va en producto.foto.
  * Uso en la página: $prep = foto_preparar($_FILES['foto']) ANTES de guardar el producto (así un archivo malo
  * no deja nada a medias) y luego foto_colocar() con el id y el código definitivos.
@@ -57,8 +60,10 @@ function foto_preparar(?array $f): ?array
     $mime = $info['mime'];
 
     if (!gd_disponible()) {
+        // El navegador ya la reduce a 600 px antes de enviarla; solo se avisa si llegó grande (navegador antiguo)
+        $grande = max($info[0], $info[1]) > FOTO_LADO_MAX || $bytes > 3 * FOTO_OBJETIVO_BYTES;
         return ['tmp' => $f['tmp_name'], 'ext' => FOTO_TIPOS[$mime], 'subido' => true, 'bytes' => $bytes,
-                'aviso' => 'La extensión GD de PHP no está activa: se guardó la foto original sin reducir (' . round($bytes / 1024) . ' KB). '
+                'aviso' => !$grande ? null : 'La extensión GD de PHP no está activa: se guardó la foto original sin reducir (' . round($bytes / 1024) . ' KB). '
                          . 'Actívala en php.ini (extension=gd) y reinicia Apache.'];
     }
     return foto_reducir($f['tmp_name'], $mime, $info[0], $info[1]);
@@ -129,11 +134,15 @@ function foto_colocar(PDO $pdo, int $idAdmin, int $idProducto, array $prep): voi
     }
     $nombre = $p['codigo'] . '.' . $prep['ext'];
     $final = $dir . '/' . $nombre;
-    $ok = $prep['subido'] ? move_uploaded_file($prep['tmp'], $final) : (rename($prep['tmp'], $final) || (copy($prep['tmp'], $final) && unlink($prep['tmp'])));
+    // El temporal reducido por GD nace con permisos 0600 (solo PHP lo lee): se COPIA (archivo nuevo) en lugar de renombrarlo
+    $ok = $prep['subido'] ? move_uploaded_file($prep['tmp'], $final) : copy($prep['tmp'], $final);
     if (!$ok) {
-        throw new RuntimeException("No se pudo mover la foto a $final");
+        throw new RuntimeException("No se pudo guardar la foto en $final");
     }
-    @chmod($final, 0644);
+    if (!$prep['subido']) {
+        @unlink($prep['tmp']);
+    }
+    foto_permisos($final);
     if ($p['foto'] && $p['foto'] !== $nombre) {
         @unlink($dir . '/' . basename($p['foto']));   // la anterior tenía otra extensión
     }
@@ -165,8 +174,20 @@ function foto_seguir_codigo(PDO $pdo, int $idProducto): void
     }
     $dir = foto_directorio();
     if (is_file($dir . '/' . basename($p['foto'])) && @rename($dir . '/' . basename($p['foto']), $dir . '/' . $nuevo)) {
+        foto_permisos($dir . '/' . $nuevo);
         $pdo->prepare('UPDATE producto SET foto = ? WHERE id_producto = ?')->execute([$nuevo, $idProducto]);
     }
+}
+
+/**
+ * Permisos para que Apache pueda servir la foto: 0644 (lectura para todos). Sin esto, en InfinityFree
+ * las fotos guardadas por PHP respondían 403. La carpeta queda en 0755.
+ */
+function foto_permisos(string $archivo): void
+{
+    @chmod($archivo, 0644);
+    @chmod(dirname($archivo), 0755);
+    clearstatcache(true, $archivo);
 }
 
 /** Borra el temporal de una foto preparada que al final no se usó */

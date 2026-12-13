@@ -13,10 +13,23 @@ $pdo = db();
 $esAdmin = true;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Guardar con foto se envía por JavaScript (barra de progreso y reintento): responde JSON en lugar de redirigir
+    $ajax = ($_SERVER['HTTP_X_SB_AJAX'] ?? '') === '1';
+    $json = function (array $r, int $codigo = 200): never {
+        http_response_code($codigo);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode($r, JSON_UNESCAPED_UNICODE);
+        exit;
+    };
     // Si el envío supera post_max_size, PHP descarta TODO el formulario (también el token): se explica la causa real
     if (!$_POST && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
-        flash('error', 'La foto es demasiado grande para el servidor. Elige una de máximo 5 MB.');
+        $msg = 'La foto es demasiado grande para el servidor. Elige una de máximo 5 MB.';
+        if ($ajax) $json(['ok' => false, 'mensaje' => $msg], 413);
+        flash('error', $msg);
         redirigir('productos.php');
+    }
+    if ($ajax && !(isset($_POST['csrf'], $_SESSION['csrf']) && hash_equals($_SESSION['csrf'], (string) $_POST['csrf']))) {
+        $json(['ok' => false, 'recargar' => true, 'mensaje' => 'La página estaba abierta hace mucho y caducó por seguridad. Recárgala (F5) y vuelve a elegir la foto.'], 400);
     }
     validar_post();
     $accion = $_POST['accion'] ?? '';
@@ -42,13 +55,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash('aviso', $prep['aviso']);
         }
         if ($error === null) {
-            if ($id === null) {
-                flash('ok', 'Producto creado con stock 0. Ahora ingresa su stock inicial.');
-                redirigir('productos.php?ingresar=' . $nuevoId);
-            }
-            flash('ok', 'Producto actualizado.');
-            redirigir('productos.php');
+            $destino = $id === null ? 'productos.php?ingresar=' . $nuevoId : 'productos.php';
+            flash('ok', $id === null ? 'Producto creado con stock 0. Ahora ingresa su stock inicial.' : 'Producto actualizado.');
+            if ($ajax) $json(['ok' => true, 'url' => $destino]);
+            redirigir($destino);
         }
+        if ($ajax) $json(['ok' => false, 'mensaje' => $error], 422);   // el navegador conserva la foto: no hay que volver a elegirla
         reabrir_modal('modal-producto', $_POST, $error . ($conFoto ? ' Por seguridad, el navegador no conserva la foto elegida: vuelve a elegirla.' : ''));
     } elseif ($accion === 'ingreso') {
         $error = intentar(fn() => registrar_ingreso($pdo, $u['id_empleado'], (int) $id, (string) ($_POST['cantidad'] ?? ''), (string) ($_POST['observacion'] ?? '')));
@@ -226,15 +238,32 @@ function chip_stock(array $p): string
           <datalist id="lista-marcas"><?php foreach ($marcas as $m): ?><option value="<?= e($m) ?>"><?php endforeach; ?></datalist>
           <small class="ayuda" id="ayuda-marca">Escribe y elige una de las <?= count($marcas) ?> marcas registradas, o una nueva.</small>
         </div>
-        <div class="campo">
-          <span class="etiqueta">Foto <span class="nuevo" data-tip="Funcionalidad nueva: el vendedor reconoce el producto por su imagen">Nuevo</span> <?= ayuda_tip('JPG, PNG o WEBP de hasta 5 MB. Se reduce sola a 600 px y se comprime para que cargue rápido.') ?></span>
+        <div class="campo completo campo-foto-bloque">
+          <span class="etiqueta">Foto <span class="nuevo" data-tip="Funcionalidad nueva: el vendedor reconoce el producto por su imagen">Nuevo</span> <?= ayuda_tip('Desde la cámara, la galería o un archivo. Antes de enviarla se endereza, se reduce a 600 px y se convierte a JPG o WEBP, así sube rápido incluso con datos móviles.') ?></span>
+          <!-- Funcionalidad nueva: cámara / galería en celular y tablet; arrastrar y soltar en PC -->
           <div class="campo-foto" id="campo-foto">
-            <div id="p-foto-vista"></div>
-            <div class="botones">
-              <label class="btn btn-sec btn-chico" for="p-foto"><?= icono('image') ?> <span id="p-foto-texto">Elegir foto</span></label>
-              <input type="file" id="p-foto" name="foto" accept="image/jpeg,image/png,image/webp">
-              <button type="button" class="btn btn-fantasma btn-chico" id="p-foto-quitar" hidden><?= icono('trash') ?> Quitar foto</button>
+            <div class="foto-vista-wrap">
+              <div id="p-foto-vista"></div>
+              <div class="foto-procesando" id="p-foto-procesando" hidden><span class="spinner"></span><span>Preparando…</span></div>
             </div>
+            <div class="foto-acciones">
+              <p class="foto-soltar solo-puntero"><?= icono('upload') ?> Arrastra una foto aquí</p>
+              <div class="botones">
+                <label class="btn btn-sec btn-foto solo-tactil" for="p-foto-camara"><?= icono('camera') ?> Tomar foto</label>
+                <input type="file" id="p-foto-camara" accept="image/*" capture="environment" class="input-oculto" tabindex="-1">
+                <label class="btn btn-sec btn-foto" for="p-foto"><?= icono('image') ?> <span class="solo-tactil">Elegir de la galería</span><span class="solo-puntero" id="p-foto-texto">Elegir archivo</span></label>
+                <input type="file" id="p-foto" name="foto" accept="image/*" class="input-oculto">
+                <button type="button" class="btn btn-fantasma btn-foto" id="p-foto-quitar" hidden><?= icono('trash') ?> Quitar foto</button>
+              </div>
+            </div>
+          </div>
+          <div class="foto-progreso" id="p-foto-progreso" hidden>
+            <div class="barra" role="progressbar" aria-label="Subida de la foto" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
+            <small id="p-foto-progreso-texto">Subiendo…</small>
+          </div>
+          <div class="alerta alerta-error foto-fallo" id="p-foto-fallo" role="alert" hidden>
+            <?= icono('alert') ?><div><span id="p-foto-fallo-texto"></span>
+              <div class="foto-fallo-botones"><button type="button" class="btn btn-foto" id="p-foto-reintentar"><?= icono('refresh') ?> Reintentar</button></div></div>
           </div>
           <small class="ayuda" id="p-foto-ayuda">Opcional. Sin foto se muestra el ícono de su categoría.</small>
           <small class="msg" id="p-foto-error" role="alert"></small>

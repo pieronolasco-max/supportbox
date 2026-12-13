@@ -69,7 +69,7 @@ if ($esAdmin) {
     $secciones[] = ['catalogo', 'Productos, categorías y stock', 'box', true, '
   <ul>
     <li><strong>Categorías</strong>: cada una tiene ícono y color, que se ven en los filtros de Nueva venta. No se puede desactivar una categoría con productos activos.</li>
-    <li><strong>Productos</strong>: código, nombre, marca, unidad (UND o KG), precio con IGV y stock mínimo. Puedes subir una <strong>foto</strong> JPG, PNG o WEBP de hasta 5 MB; se reduce sola para cargar rápido.</li>
+    <li><strong>Productos</strong>: código, nombre, marca, unidad (UND o KG), precio con IGV y stock mínimo. Puedes poner una <strong>foto</strong>: en el celular o la tablet con <em>Tomar foto</em> o <em>Elegir de la galería</em>; en la PC, arrastrándola al recuadro o con <em>Elegir archivo</em>. Antes de enviarla se endereza y se reduce a 600 px, así sube rápido incluso con datos móviles.</li>
     <li><strong>Ingresar stock</strong> con el botón + de cada producto (solo productos activos; UND en enteros). Cada movimiento queda en el kardex del producto.</li>
     <li>Un producto está en <strong>stock bajo</strong> cuando su stock es igual o menor a su mínimo; lo ves en el Inicio y en Reportes.</li>
     <li>Los productos no se borran: se <strong>desactivan</strong> y dejan de aparecer en la venta.</li>
@@ -110,7 +110,7 @@ $faq = [
     ['El cierre no cuadra', 'Revisa el efectivo contado y las ventas del turno en Mi caja: solo cuenta el efectivo (tarjeta, Yape/Plin y transferencias no están en el cajón). Si la diferencia es real, explícala en la observación.', false],
     ['Mi cuenta está bloqueada', 'Se bloquea ' . (int) MINUTOS_BLOQUEO . ' minutos tras ' . (int) MAX_INTENTOS . ' intentos fallidos. Espera ese tiempo o ' . ($esAdmin ? 'desbloquéala desde Empleados.' : 'pide al administrador que la desbloquee.'), false],
     ['Olvidé mi contraseña', $esAdmin ? 'Otro administrador puede restablecerla en Empleados. Si eres el único, usa crear_admin.php en la PC del servidor (lee el README).' : 'Pide al administrador que la restablezca en Empleados. Luego cámbiala en «Cambiar mi clave».', false],
-    ['La foto del producto no se reduce', 'El servidor no tiene activada la extensión GD de PHP: la foto se guarda tal cual (hasta 5 MB). En XAMPP se activa en php.ini (lee el README).', true],
+    ['La foto del producto no se sube', 'Si se cortó la conexión, la foto sigue elegida: pulsa «Reintentar». Si el iPhone la guardó como HEIC, usa «Tomar foto» o «Elegir de la galería» (el iPhone la convierte sola). Si dice que la página caducó, recarga con F5.', true],
 ];
 $glosario = [
     ['IGV', 'Impuesto General a las Ventas: 18 %. Los precios ya lo incluyen.'],

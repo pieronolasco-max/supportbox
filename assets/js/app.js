@@ -207,6 +207,7 @@
   };
 
   SB.validarCampo = function (el, mostrar = true) {
+    if (el.type === 'file') return true;   // los archivos (foto) los valida el JS de su página
     const campo = el.closest('.campo');
     const msg = SB.mensajeDe(el);
     if (!campo || !mostrar) return msg === '';

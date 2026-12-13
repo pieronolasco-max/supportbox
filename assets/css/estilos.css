@@ -451,11 +451,42 @@ button.prod-abrir:hover .foto { box-shadow: 0 0 0 2px var(--acento-claro); }
 button.prod-abrir:focus-visible { outline: 3px solid #5eead4; outline-offset: 2px; }
 
 /* Campo foto en el formulario de producto */
-.campo-foto { display: flex; gap: 1rem; align-items: center; }
-.campo-foto .foto-media { width: 112px; height: 112px; }
-.campo-foto .botones { display: flex; flex-direction: column; gap: .4rem; align-items: flex-start; }
-.campo-foto input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.campo-foto.quitada .foto { opacity: .35; }
+/* Funcionalidad nueva: cámara / galería (táctil), arrastrar y soltar (PC), progreso y reintento */
+.campo-foto { display: flex; gap: 1rem; align-items: center; padding: .75rem; border: 2px dashed var(--borde-2); border-radius: var(--radio-g);
+  background: #f8fafc; transition: border-color .15s, background .15s; }
+.campo-foto.arrastrando { border-color: var(--acento); background: color-mix(in srgb, var(--acento) 8%, #fff); }
+.campo-foto .foto-media { width: 120px; height: 120px; }
+.foto-vista-wrap { position: relative; flex: none; }
+.foto-procesando { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: .3rem; font-size: .8rem; font-weight: 600;
+  background: rgba(255, 255, 255, .85); border-radius: var(--radio); }
+.foto-procesando[hidden] { display: none; }
+.foto-acciones { display: grid; gap: .5rem; min-width: 0; }
+.foto-soltar { margin: 0; display: flex; align-items: center; gap: .4rem; color: var(--texto-2); font-weight: 600; font-size: .9rem; }
+.campo-foto .botones { display: flex; flex-wrap: wrap; gap: .5rem; }
+.btn-foto { min-height: 44px; }
+.input-oculto { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.campo-foto label.btn:has(+ .input-oculto:focus-visible) { outline: 3px solid #5eead4; outline-offset: 2px; }
+.foto-progreso { margin-top: .6rem; display: grid; gap: .25rem; }
+.foto-progreso[hidden] { display: none; }
+.foto-progreso .barra { height: 10px; border-radius: 99px; background: var(--borde); overflow: hidden; }
+.foto-progreso .barra span { display: block; height: 100%; width: 0; background: var(--acento); border-radius: inherit; transition: width .2s; }
+.foto-progreso small { color: var(--texto-2); font-weight: 600; }
+.foto-fallo { margin: .6rem 0 0; }
+.foto-fallo-botones { margin-top: .5rem; }
+/* Táctil (celular, tablet): Tomar foto + Elegir de la galería. Con mouse (PC): arrastrar + Elegir archivo */
+.solo-tactil { display: none !important; }
+@media (hover: none) and (pointer: coarse) {
+  .solo-tactil { display: inline-flex !important; }
+  .solo-puntero { display: none !important; }
+  .campo-foto { border-style: solid; border-width: 1px; }
+}
+@media (max-width: 640px) {
+  .campo-foto { flex-direction: column; align-items: stretch; }
+  .foto-vista-wrap { align-self: center; }
+  .campo-foto .foto-media { width: 160px; height: 160px; }
+  .campo-foto .botones { display: grid; grid-template-columns: 1fr; }
+  .btn-foto { min-height: 52px; font-size: 1rem; width: 100%; }
+}
 
 /* Ficha del producto */
 .modal.ficha { width: min(760px, 96vw); }
@@ -471,7 +502,6 @@ button.prod-abrir:focus-visible { outline: 3px solid #5eead4; outline-offset: 2p
   .ficha-cuerpo { grid-template-columns: 1fr; }
   .ficha-cuerpo .foto-grande { max-width: 240px; }
   .selector-icono { grid-template-columns: repeat(4, 1fr); }
-  .campo-foto { flex-direction: column; align-items: flex-start; }
 }
 
 /* ---------------- Fase 5: Mi caja y Cierres de caja ---------------- */
