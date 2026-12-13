@@ -649,8 +649,8 @@ td.mono { white-space: nowrap; }
   dialog[open]:has(.ticket) { position: static; border: 0; box-shadow: none; padding: 0; margin: 0; width: auto; max-width: none; max-height: none; overflow: visible; }
   dialog[open]:has(.ticket)::backdrop { background: none; }
   dialog[open]:has(.ticket) .modal-cuerpo { padding: 0; overflow: visible; }
-  .ticket { border: 0; padding: 0; width: 72mm; }
-  @page { size: 80mm auto; margin: 4mm; }
+  .ticket { border: 0; padding: 0; width: 72mm; page: ticket; }
+  @page ticket { size: 80mm auto; margin: 4mm; }
 }
 
 @media (max-width: 1100px) {
@@ -699,4 +699,41 @@ td.mono { white-space: nowrap; }
 }
 @media (max-width: 900px) {
   .ver-venta { grid-template-columns: 1fr; }
+}
+
+/* ---------------- Fase 8: Reportes ---------------- */
+.pestanas { display: flex; gap: .4rem; overflow-x: auto; margin-bottom: 1rem; padding-bottom: .2rem; }
+.pestana { flex: none; display: inline-flex; align-items: center; gap: .45rem; padding: .55rem .9rem; border-radius: 999px; border: 1.5px solid var(--borde-2);
+  background: #fff; color: var(--texto-2); font-weight: 600; font-size: .9rem; text-decoration: none; }
+.pestana .ico { width: 1.05rem; height: 1.05rem; }
+.pestana:hover { border-color: var(--acento); color: var(--acento-2); }
+.pestana.activa { background: var(--acento); border-color: var(--acento); color: #fff; }
+.pestana:focus-visible { outline: 3px solid #5eead4; outline-offset: 2px; }
+.reporte-desc { margin: .25rem 0 0; font-size: .9rem; }
+.campo-limite input { width: 5.5rem; }
+.reporte-resumen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; margin: 0 0 1rem; }
+.reporte-resumen > div { padding: .7rem .9rem; border-radius: var(--radio); background: var(--fondo); }
+.reporte-resumen dt { font-size: .8rem; color: var(--texto-3); }
+.reporte-resumen dd { margin: .15rem 0 0; font-size: 1.3rem; font-weight: 800; }
+.tabla-reporte tfoot th { border-top: 2px solid var(--borde-2); background: #f8fafc; }
+.col-pct { white-space: nowrap; width: 1%; }
+.barra-pct { display: inline-block; width: 120px; height: 8px; border-radius: 99px; background: #e2e8f0; overflow: hidden; vertical-align: middle; margin-right: .4rem; }
+.barra-pct > span { display: block; height: 100%; background: var(--acento); border-radius: 99px; }
+.txt-aviso { color: var(--aviso); }
+.solo-imprimir { display: none; }
+@media (max-width: 640px) {
+  .reporte-resumen { grid-template-columns: 1fr; }
+  .tabla.apilable.tabla-reporte tfoot { display: none; }
+  .barra-pct { width: 70px; }
+}
+@media print {
+  .solo-imprimir { display: block; }
+  body:has(.reporte) .titulo-pagina { display: none !important; }
+  .reporte-cab { margin-bottom: 12px; border-bottom: 1px solid #000; padding-bottom: 6px; }
+  .reporte-cab h2 { margin: 4px 0; font-size: 18px; }
+  .reporte-cab p { margin: 0; font-size: 12px; }
+  .reporte-resumen > div { background: none; border: 1px solid #ccc; }
+  .tabla-reporte { font-size: 12px; }
+  .tabla-reporte tr { break-inside: avoid; }
+  .barra-pct { border: 1px solid #999; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
