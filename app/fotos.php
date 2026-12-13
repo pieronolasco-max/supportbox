@@ -134,6 +134,9 @@ function foto_colocar(PDO $pdo, int $idAdmin, int $idProducto, array $prep): voi
     }
     $nombre = $p['codigo'] . '.' . $prep['ext'];
     $final = $dir . '/' . $nombre;
+    // Antes de guardar se borra toda versión anterior de este código (P014.webp, P014.jpg, P014.png…):
+    // si no, una foto vieja con otra extensión quedaría huérfana en la carpeta.
+    foto_borrar_versiones($dir, $p['codigo']);
     // El temporal reducido por GD nace con permisos 0600 (solo PHP lo lee): se COPIA (archivo nuevo) en lugar de renombrarlo
     $ok = $prep['subido'] ? move_uploaded_file($prep['tmp'], $final) : copy($prep['tmp'], $final);
     if (!$ok) {
@@ -147,6 +150,23 @@ function foto_colocar(PDO $pdo, int $idAdmin, int $idProducto, array $prep): voi
         @unlink($dir . '/' . basename($p['foto']));   // la anterior tenía otra extensión
     }
     $pdo->prepare('UPDATE producto SET foto = ? WHERE id_producto = ?')->execute([$nombre, $idProducto]);
+}
+
+/**
+ * Borra de la carpeta de fotos todos los archivos del código dado con extensión de imagen
+ * (webp, jpg, jpeg, png, gif; sin importar mayúsculas: P014.JPG también). No toca otros archivos.
+ */
+function foto_borrar_versiones(string $dir, string $codigo): void
+{
+    foreach (scandir($dir) ?: [] as $archivo) {
+        $info = pathinfo($archivo);
+        if (isset($info['extension'])
+            && strcasecmp($info['filename'], $codigo) === 0
+            && in_array(strtolower($info['extension']), ['webp', 'jpg', 'jpeg', 'png', 'gif'], true)
+            && is_file($dir . '/' . $archivo)) {
+            @unlink($dir . '/' . $archivo);
+        }
+    }
 }
 
 /** Quita la foto del producto (borra el archivo) */
@@ -173,6 +193,9 @@ function foto_seguir_codigo(PDO $pdo, int $idProducto): void
         return;
     }
     $dir = foto_directorio();
+    if (is_file($dir . '/' . basename($p['foto']))) {
+        foto_borrar_versiones($dir, $p['codigo']);   // fotos sueltas que ya tuviera el código nuevo
+    }
     if (is_file($dir . '/' . basename($p['foto'])) && @rename($dir . '/' . basename($p['foto']), $dir . '/' . $nuevo)) {
         foto_permisos($dir . '/' . $nuevo);
         $pdo->prepare('UPDATE producto SET foto = ? WHERE id_producto = ?')->execute([$nuevo, $idProducto]);
