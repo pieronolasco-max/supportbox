@@ -1,6 +1,6 @@
 -- =====================================================================
 -- Datos de ejemplo para PROBAR supportBox (NO son los datos reales del original).
--- Ejecutar DESPUÉS de schema_mysql.sql y de crear el administrador (php app/crear_admin.php ...).
+-- Ejecutar DESPUÉS de schema_mysql.sql y de crear el administrador (sql/crear_admin.sql, o php app/crear_admin.php ...).
 -- No crea usuarios con contraseña conocida: los vendedores se crean desde la pantalla Empleados.
 -- supportBox (funcionalidad nueva): marcas peruanas reales y precios referenciales de bodega
 -- (cada marca es un producto distinto, con su propio código, precio y stock), e íconos/colores de categoría.

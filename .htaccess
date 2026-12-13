@@ -7,3 +7,11 @@ RedirectMatch 404 /\.(git|claude)(/|$)
 <FilesMatch "^\.|\.(md|sql|log|txt)$">
     Require all denied
 </FilesMatch>
+
+# HTTPS obligatorio (publicado). Quita los # SOLO cuando el certificado SSL ya esté activo en el hosting
+# (InfinityFree: panel > SSL Certificates); si lo activas antes, el sitio dejará de abrir.
+# En XAMPP local déjalo comentado.
+# RewriteEngine On
+# RewriteCond %{HTTPS} off
+# RewriteCond %{HTTP:X-Forwarded-Proto} !https
+# RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]

@@ -5,6 +5,39 @@
  */
 require_once __DIR__ . '/../app/auth.php';
 
+// Publicado con HTTPS (InfinityFree con SSL activo): la cookie de sesión solo viaja cifrada.
+// Se configura aquí, antes de session_start(), para no modificar la lógica copiada de la skill (app/auth.php).
+if ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || strtolower($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') {
+    ini_set('session.cookie_secure', '1');
+}
+ini_set('session.use_strict_mode', '1');   // no acepta identificadores de sesión inventados
+
+/**
+ * Último recurso ante un fallo técnico no capturado (p. ej. la base de datos no responde al publicar):
+ * el detalle va al log de PHP y el usuario ve un mensaje claro, sin rutas ni datos internos.
+ * Las APIs (api_*.php) responden JSON para que el aviso salga en pantalla.
+ */
+set_exception_handler(function (Throwable $e): void {
+    error_log('supportBox: ' . $e);
+    // Códigos de MySQL/MariaDB al conectar: acceso denegado, base inexistente, servidor caído o inalcanzable
+    $conexion = $e instanceof PDOException && in_array((int) $e->getCode(), [1044, 1045, 1049, 2002, 2003, 2005, 2006], true);
+    $msg = $conexion
+        ? 'No se pudo conectar a la base de datos. Revisa los datos de app/config.php y que MySQL esté en marcha.'
+        : 'Ocurrió un error inesperado. Inténtalo de nuevo; si se repite, avisa al administrador.';
+    if (!headers_sent()) http_response_code($conexion ? 503 : 500);
+    $esApi = str_starts_with(basename((string) ($_SERVER['SCRIPT_NAME'] ?? '')), 'api_');
+    if ($esApi) {
+        if (!headers_sent()) header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => false, 'mensaje' => $msg], JSON_UNESCAPED_UNICODE);
+        return;
+    }
+    if (!headers_sent()) header('Content-Type: text/html; charset=utf-8');
+    echo '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+        . '<title>' . e(APP_NOMBRE) . '</title><style>body{font-family:system-ui,sans-serif;background:#f1f5f9;color:#0f172a;display:grid;place-items:center;min-height:100vh;margin:0}'
+        . 'main{background:#fff;border-radius:14px;padding:2rem;max-width:30rem;box-shadow:0 4px 18px rgba(15,23,42,.08)}h1{font-size:1.2rem;margin-top:0}a{color:#0f766e;font-weight:600}</style></head>'
+        . '<body><main><h1>' . e(APP_NOMBRE) . ' no está disponible en este momento</h1><p>' . e($msg) . '</p><p><a href="index.php">Reintentar</a></p></main></body></html>';
+});
+
 /** Escapa texto para HTML. Usar SIEMPRE al imprimir datos de la BD o del usuario. */
 function e($texto): string
 {
