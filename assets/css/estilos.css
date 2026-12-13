@@ -737,3 +737,40 @@ td.mono { white-space: nowrap; }
   .tabla-reporte tr { break-inside: avoid; }
   .barra-pct { border: 1px solid #999; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* ---------------- Fase 9: Ayuda ---------------- */
+.ayuda-pagina { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 1rem; align-items: start; }
+.ayuda-indice { position: sticky; top: calc(var(--alto-superior, 60px) + 1rem); padding: .9rem; }
+.ayuda-indice .buscador { max-width: none; margin-bottom: .6rem; }
+.ayuda-indice ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .1rem; }
+.ayuda-indice a { display: flex; align-items: center; gap: .5rem; padding: .45rem .55rem; border-radius: 8px; color: var(--texto-2); text-decoration: none; font-size: .9rem; }
+.ayuda-indice a .ico { width: 1rem; height: 1rem; flex: none; }
+.ayuda-indice a:hover { background: #f1f5f9; color: var(--texto); }
+.ayuda-indice a.activo { background: #f0fdfa; color: var(--acento-2); font-weight: 600; }
+.ayuda-contenido { display: grid; gap: 1rem; min-width: 0; }
+.ayuda-seccion { scroll-margin-top: calc(var(--alto-superior, 60px) + 1rem); line-height: 1.6; }
+.ayuda-seccion p:first-of-type { margin-top: 0; }
+.ayuda-seccion ul, .ayuda-seccion ol { padding-left: 1.3rem; margin: .5rem 0; }
+.ayuda-seccion li { margin: .3rem 0; }
+.pasos { counter-reset: paso; list-style: none; padding-left: 0 !important; }
+.pasos > li { counter-increment: paso; position: relative; padding-left: 2.3rem; margin: .6rem 0; }
+.pasos > li::before { content: counter(paso); position: absolute; left: 0; top: .1rem; width: 1.6rem; height: 1.6rem; border-radius: 50%;
+  display: grid; place-items: center; background: var(--acento); color: #fff; font-weight: 700; font-size: .85rem; }
+.nota { padding: .6rem .8rem; border-left: 3px solid var(--acento); background: #f0fdfa; border-radius: 0 8px 8px 0; margin-bottom: 0; }
+.ayuda-i { display: inline-grid; place-items: center; width: 1.1rem; height: 1.1rem; border-radius: 50%; background: #e2e8f0; font-size: .7rem; font-weight: 700; }
+.tabla-ayuda { margin: .5rem 0; }
+.faq { border: 1px solid var(--borde); border-radius: var(--radio); margin-bottom: .5rem; }
+.faq summary { cursor: pointer; padding: .7rem .9rem; font-weight: 600; list-style-position: inside; }
+.faq summary:hover { background: #f8fafc; }
+.faq summary:focus-visible { outline: 3px solid #5eead4; outline-offset: -3px; border-radius: var(--radio); }
+.faq p { margin: 0; padding: 0 .9rem .8rem 1.9rem; color: var(--texto-2); }
+.glosario { margin: 0; display: grid; gap: .6rem; }
+.glosario dt { font-weight: 700; }
+.glosario dd { margin: .1rem 0 0; color: var(--texto-2); }
+.ayuda-sin { display: flex; align-items: center; gap: .5rem; padding: 1rem; border: 1.5px dashed var(--borde-2); border-radius: var(--radio); color: var(--texto-2); margin: 0; }
+.ayuda-sin[hidden] { display: none; }
+@media (max-width: 900px) {
+  .ayuda-pagina { grid-template-columns: 1fr; }
+  .ayuda-indice { position: static; }
+  .ayuda-indice ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

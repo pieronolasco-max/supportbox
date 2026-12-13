@@ -1,7 +1,7 @@
 <?php
 /**
  * Datos completos de una venta para mostrar o imprimir su comprobante (ticket de 80 mm).
- * Lo usan api_vender.php (al cobrar) y, en la Fase 7, venta_ver.php. Solo lectura.
+ * Lo usan api_vender.php (al cobrar) y venta_ver.php (ver y reimprimir). Solo lectura.
  * Permisos: el vendedor solo puede ver sus propias ventas; el ADMIN, todas.
  */
 require_once __DIR__ . '/db.php';

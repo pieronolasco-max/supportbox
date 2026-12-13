@@ -409,7 +409,8 @@
     d.innerHTML = '<div class="modal-cab"><span class="modal-ico t-acento">' + SB.icono('keyboard') + '</span><h2 id="atajos-tit">Atajos de teclado</h2>' +
       '<button type="button" class="btn-icono" data-cerrar-modal aria-label="Cerrar">' + SB.icono('x') + '</button></div>' +
       '<div class="modal-cuerpo">' + (propios.length ? '<p class="atajos-titulo">En esta pantalla</p>' + lista(propios) : '') +
-      '<p class="atajos-titulo">En todo el sistema</p>' + lista(globales) + '</div>';
+      '<p class="atajos-titulo">En todo el sistema</p>' + lista(globales) +
+      ((datos.atajosNav || {}).F1 ? '<p style="margin:1rem 0 0">' + SB.icono('help') + ' <a href="' + SB.escapar(datos.atajosNav.F1.url) + '#atajos">Ver la ayuda completa</a> <kbd>F1</kbd></p>' : '') + '</div>';
     document.body.appendChild(d);
     d.addEventListener('close', () => d.remove());
     d.showModal();

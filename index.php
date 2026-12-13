@@ -37,7 +37,7 @@ $fechaLarga = $dias[(int) date('w')] . ' ' . date('j') . ' de ' . $meses[(int) d
 
 $accionVenta = pagina_disponible('venta_nueva.php')
     ? '<a class="btn" href="venta_nueva.php">' . icono('cart') . ' Nueva venta <kbd class="kbd-btn">F2</kbd></a>'
-    : '<span class="btn deshabilitado" data-tip="Disponible en la Fase 6">' . icono('cart') . ' Nueva venta</span>';
+    : '';
 
 pagina_inicio($u, $saludo . ', ' . explode(' ', $u['nombre'])[0], 'inicio', [
     'subtitulo' => ucfirst($fechaLarga) . ' · ' . ($esAdmin ? 'Administrador' : 'Vendedor'),
@@ -93,7 +93,7 @@ pagina_inicio($u, $saludo . ', ' . explode(' ', $u['nombre'])[0], 'inicio', [
         <tbody>
         <?php foreach ($ultimas as $v): ?>
           <tr class="<?= $v['estado'] === 'ANULADA' ? 'inactivo' : '' ?>">
-            <td class="mono"><?= e($v['serie'] . '-' . str_pad((string) $v['numero'], 8, '0', STR_PAD_LEFT)) ?>
+            <td class="mono"><a href="venta_ver.php?id=<?= (int) $v['id_venta'] ?>" data-tip="Ver o reimprimir el comprobante"><?= e($v['serie'] . '-' . str_pad((string) $v['numero'], 8, '0', STR_PAD_LEFT)) ?></a>
               <?= $v['estado'] === 'ANULADA' ? chip('Anulada', 'error') : '' ?></td>
             <td><?= e($v['cliente']) ?></td>
             <td><?= e(date('H:i', strtotime($v['fecha_venta']))) ?></td>

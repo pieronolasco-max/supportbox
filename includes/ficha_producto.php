@@ -1,7 +1,7 @@
 <?php
 /**
  * FUNCIONALIDAD NUEVA: ficha del producto (foto grande, nombre, marca, precio, unidad y stock disponible).
- * Se abre desde JS con SB.abrirFicha(producto, acciones) (assets/js/ficha.js). La usan Productos y, en la Fase 6,
+ * Se abre desde JS con SB.abrirFicha(producto, acciones) (assets/js/ficha.js). La usan Productos y
  * Nueva venta (con el botón «Agregar al carrito»). El producto debe traer los campos de datos_ficha().
  */
 ?>
