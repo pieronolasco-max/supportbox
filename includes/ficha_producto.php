@@ -13,7 +13,7 @@
     <div class="ficha-datos">
       <div id="fi-cat"></div>
       <h3 id="fi-nombre"></h3>
-      <span class="marca" id="fi-marca"></span>
+      <span class="prod-marca" id="fi-marca"></span>
       <div class="ficha-precio" id="fi-precio"></div>
       <small class="muted">Precio con IGV (18 %) incluido · <span id="fi-por"></span></small>
       <dl class="ficha-lista">

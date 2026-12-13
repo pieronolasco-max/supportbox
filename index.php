@@ -118,7 +118,7 @@ pagina_inicio($u, $saludo . ', ' . explode(' ', $u['nombre'])[0], 'inicio', [
         <tbody>
         <?php foreach ($stockBajo as $p): ?>
           <tr>
-            <td><span class="mono muted"><?= e($p['codigo']) ?></span> <?= e($p['nombre']) ?><?= $p['marca'] ? ' <span class="marca">' . e($p['marca']) . '</span>' : '' ?></td>
+            <td><span class="mono muted"><?= e($p['codigo']) ?></span> <?= e($p['nombre']) ?><?= $p['marca'] ? ' <span class="prod-marca">' . e($p['marca']) . '</span>' : '' ?></td>
             <td class="num"><?= (float) $p['stock_actual'] == 0 ? chip('Agotado', 'error') : chip(cantidad_fmt($p['stock_actual'], $p['unidad_medida']) . ' ' . $p['unidad_medida'], 'aviso') ?></td>
             <td class="num"><?= e(cantidad_fmt($p['stock_minimo'], $p['unidad_medida'])) ?></td>
           </tr>

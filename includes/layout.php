@@ -111,8 +111,8 @@ function pagina_inicio(array $u, string $titulo, string $activo, array $opc = []
 <div id="barra-carga" aria-hidden="true"></div>
 
 <aside class="lateral" id="lateral" aria-label="Menú principal">
-  <a class="marca" href="index.php" title="Ir al inicio">
-    <img src="assets/img/logo.svg" alt="" width="34" height="34">
+  <a class="logo-app" href="index.php" title="Ir al inicio">
+    <img src="assets/img/logo.svg" alt="" width="38" height="38">
     <span><?= e(APP_NOMBRE) ?></span>
   </a>
   <nav class="menu">

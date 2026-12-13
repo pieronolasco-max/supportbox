@@ -42,24 +42,19 @@ $icoOcultar = icono('eyeoff');
 <div id="barra-carga" aria-hidden="true"></div>
 <div class="login">
   <section class="login-lado" aria-hidden="true">
-    <div class="marca" style="padding:0">
-      <img src="assets/img/logo.svg" alt="" width="40" height="40"><span><?= e(APP_NOMBRE) ?></span>
+    <div class="login-presenta">
+      <img class="login-mascota" src="<?= e(asset('img/logo-mascota.png')) ?>" alt="" width="320" height="345">
+      <div class="login-nombre"><?= e(APP_NOMBRE) ?></div>
+      <p class="login-frase">Ventas y stock de tu minimarket, bajo control</p>
     </div>
-    <div>
-      <h2>Vende, cobra y cuadra tu caja sin complicaciones.</h2>
-      <ul>
-        <li><?= icono('cart') ?> Boletas y facturas con IGV incluido</li>
-        <li><?= icono('cash') ?> Apertura y cierre de caja con control de diferencias</li>
-        <li><?= icono('box') ?> Stock que se descuenta solo con cada venta</li>
-        <li><?= icono('chart') ?> Reportes para el administrador</li>
-      </ul>
-    </div>
-    <small style="color:#64748b">Sistema de ventas para minimarket</small>
   </section>
 
   <section class="login-form">
     <div class="login-caja">
-      <img class="solo-movil" src="assets/img/logo.svg" alt="" width="44" height="44" style="margin-bottom:1rem">
+      <div class="solo-movil login-movil">
+        <img src="<?= e(asset('img/logo-mascota.png')) ?>" alt="" width="320" height="345">
+        <span><?= e(APP_NOMBRE) ?></span>
+      </div>
       <h1>Iniciar sesión</h1>
       <p class="subtitulo" style="margin-bottom:1.5rem">Ingresa con el usuario que te dio el administrador.</p>
 

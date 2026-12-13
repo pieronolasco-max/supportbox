@@ -114,6 +114,36 @@ function inicio_de(array $u): string
     return 'clientes.php';
 }
 
+/** Medios de pago del original: clave => [texto, ícono]. Mismo orden en Mi caja, Cierres y Nueva venta. */
+function medios_pago(): array
+{
+    return ['EFECTIVO' => ['Efectivo', 'cash'], 'TARJETA' => ['Tarjeta', 'card'],
+            'YAPE_PLIN' => ['Yape / Plin', 'phone'], 'TRANSFERENCIA' => ['Transferencia', 'bank']];
+}
+
+/** Duración legible entre una fecha y ahora: «2 h 15 min», «40 min» */
+function duracion_desde(string $fecha, ?string $hasta = null): string
+{
+    $min = max(0, intdiv(($hasta ? strtotime($hasta) : time()) - strtotime($fecha), 60));
+    if ($min < 60) {
+        return $min . ' min';
+    }
+    if ($min < 1440) {
+        return intdiv($min, 60) . ' h' . ($min % 60 ? ' ' . ($min % 60) . ' min' : '');
+    }
+    return intdiv($min, 1440) . ' d ' . intdiv($min % 1440, 60) . ' h';
+}
+
+/** Chip de diferencia de caja: cuadra / sobra / falta */
+function chip_diferencia($dif): string
+{
+    $c = centimos((string) $dif);
+    if ($c === 0) {
+        return chip('Cuadra', 'ok', 'check');
+    }
+    return $c > 0 ? chip('Sobra ' . soles(abs($c) / 100), 'info', 'plus') : chip('Falta ' . soles(abs($c) / 100), 'error', 'alert');
+}
+
 /** Caja ABIERTA del empleado (o null) */
 function caja_abierta_de(PDO $pdo, int $idEmpleado): ?array
 {
@@ -191,7 +221,11 @@ function icono(string $nombre, string $clase = ''): string
         'down'     => '<path d="M12 5v14M19 12l-7 7-7-7"/>',
         'filter'   => '<path d="M3 4h18l-7 9v6l-4 2v-8z"/>',
         'calendar' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
-        'image'    => '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',
+        'card'     => '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
+        'phone'    => '<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>',
+        'bank'     => '<path d="M3 10 12 4l9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18"/>',
+        'scale'    => '<path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"/>',
+        'image'    =>'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',
         // Íconos de categoría (ver iconos_categoria() en app/catalogo.php)
         'caja'        => '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
         'canasta'     => '<path d="M3 10h18l-2 10H5z"/><path d="M8 10l4-6 4 6M9 14v3M12 14v3M15 14v3"/>',
@@ -266,7 +300,7 @@ function foto_producto(array $p, string $tam = 'mini'): string
 /** Nombre del producto con su marca al lado */
 function nombre_producto(array $p): string
 {
-    return '<strong>' . e($p['nombre']) . '</strong>' . (!empty($p['marca']) ? ' <span class="marca">' . e($p['marca']) . '</span>' : '');
+    return '<strong>' . e($p['nombre']) . '</strong>' . (!empty($p['marca']) ? ' <span class="prod-marca">' . e($p['marca']) . '</span>' : '');
 }
 
 /**
