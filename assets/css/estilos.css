@@ -366,7 +366,7 @@ fieldset.campo { border: 0; padding: 0; margin: 0; }
 .resumen-producto strong { color: var(--texto); }
 @media (max-width: 640px) {
   .segmentado { grid-template-columns: 1fr; }
-  .barra-filtros select { flex: 1; min-width: 0; }
+  .barra-filtros select { flex: 1 1 100%; min-width: 0; }
 }
 
 .col-nombre { min-width: 220px; }
@@ -669,4 +669,34 @@ td.mono { white-space: nowrap; }
 @media (max-width: 640px) {
   .grilla { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
   .pos-ayuda { display: none; }
+}
+
+/* ---------------- Fase 7: Historial y detalle de venta ---------------- */
+.medio-chip { display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; }
+.medio-chip .ico { width: 1rem; height: 1rem; color: var(--texto-3); }
+.btn-icono.peligro:hover { background: var(--error-fondo); color: var(--error); }
+.tabla tr.inactivo s { color: var(--texto-3); }
+.ver-venta { display: grid; grid-template-columns: minmax(300px, 420px) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.ver-ticket { display: flex; justify-content: center; background: #f8fafc; }
+.ver-ticket .ticket { box-shadow: var(--sombra); }
+.ver-resumen { display: grid; gap: 1rem; }
+.datos-lista { display: grid; grid-template-columns: 7rem 1fr; gap: .6rem 1rem; margin: 0; }
+.datos-lista dt { color: var(--texto-3); font-size: .88rem; }
+.datos-lista dd { margin: 0; }
+.datos-lista dd .ico { width: 1rem; height: 1rem; vertical-align: -2px; }
+.total-grande { font-size: 1.4rem; }
+.tachado { text-decoration: line-through; color: var(--texto-3); }
+.ver-items { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.ver-items li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: .7rem; align-items: center; }
+.zona-peligro { border-color: #fecaca; }
+.zona-peligro p { margin-top: 0; }
+@media print {
+  /* Detalle de venta: solo el ticket */
+  body:has(.ver-venta) .titulo-pagina { display: none !important; }
+  .ver-venta { display: block; }
+  .ver-ticket { background: none; border: 0; box-shadow: none; padding: 0; }
+  .ver-ticket .ticket { box-shadow: none; }
+}
+@media (max-width: 900px) {
+  .ver-venta { grid-template-columns: 1fr; }
 }
